@@ -8,5 +8,6 @@ members = [
   "summary",
   "pdf_parser",
   "types",
+  "doce",
 ]
 resolver = "2"
