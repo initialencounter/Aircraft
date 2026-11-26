@@ -1,4 +1,8 @@
+use std::path::Path;
+
 use aircraft_types::others::ProjectSalesRow;
+use doce::document::Doc;
+use doce::replace::replace_all;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -7,6 +11,54 @@ pub(crate) fn select_item_name(rows: &[ProjectSalesRow], project_no: &str) -> Re
         .find(|r| r.project_no == project_no)
         .map(|r| r.item_c_name.clone())
         .ok_or_else(|| format!("未找到项目编号 {} 对应的记录", project_no).into())
+}
+
+fn fill_template(
+    template: &[u8],
+    project_no: &str,
+    item_c_name: &str,
+    output: &Path,
+) -> Result<()> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let temp = std::env::temp_dir().join(format!(
+        "aircraft_project_doc_{}_{}.doc",
+        std::process::id(),
+        nanos
+    ));
+
+    let result = (|| -> Result<()> {
+        std::fs::write(&temp, template)?;
+        let mut doc = Doc::load(&temp)?;
+
+        let project_report = replace_all(
+            &mut doc,
+            "项目编号：",
+            &format!("项目编号：{}", project_no),
+            false,
+        )?;
+        if project_report.replacements == 0 {
+            return Err("模板中未找到“项目编号：”占位符".into());
+        }
+
+        let item_report = replace_all(
+            &mut doc,
+            "物品名称：",
+            &format!("物品名称：{}", item_c_name),
+            false,
+        )?;
+        if item_report.replacements == 0 {
+            return Err("模板中未找到“物品名称：”占位符".into());
+        }
+
+        doc.save_copy(&temp, output)?;
+        Ok(())
+    })();
+
+    let _ = std::fs::remove_file(&temp);
+    result
 }
 
 #[cfg(test)]
@@ -37,5 +89,54 @@ mod tests {
     fn select_item_name_missing_is_error() {
         let rows = vec![row("SEKGZ202510240660", "电池/电芯")];
         assert!(select_item_name(&rows, "SEKGZ202510240999").is_err());
+    }
+
+    #[test]
+    fn fill_template_writes_project_and_item_name() {
+        let out = std::env::temp_dir().join(format!("aircraft_fill_{}.doc", std::process::id()));
+        fill_template(
+            include_bytes!("../../assets/1.doc"),
+            "SEKGZ202510240660",
+            "电池/电芯",
+            &out,
+        )
+        .unwrap();
+        let text = String::from_utf16(&Doc::load(&out).unwrap().main_text().unwrap()).unwrap();
+        assert!(text.contains("项目编号：SEKGZ202510240660"), "{text}");
+        assert!(text.contains("物品名称：电池/电芯"), "{text}");
+        let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn fill_template_overwrites_existing_output() {
+        let out = std::env::temp_dir().join(format!("aircraft_overwrite_{}.doc", std::process::id()));
+        std::fs::write(&out, b"stale").unwrap();
+        fill_template(
+            include_bytes!("../../assets/1.doc"),
+            "SEKGZ202510240660",
+            "包装件",
+            &out,
+        )
+        .unwrap();
+        assert!(Doc::load(&out).is_ok());
+        let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn fill_template_errors_when_placeholder_missing() {
+        // 用 doce 改掉“项目编号：”，得到一个缺占位符但仍合法的模板
+        let asset = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/1.doc"));
+        let mut doc = Doc::load(asset).unwrap();
+        replace_all(&mut doc, "项目编号：", "编号：", false).unwrap();
+        let stripped =
+            std::env::temp_dir().join(format!("aircraft_stripped_{}.doc", std::process::id()));
+        doc.save_copy(asset, &stripped).unwrap();
+        let bytes = std::fs::read(&stripped).unwrap();
+
+        let out = std::env::temp_dir().join(format!("aircraft_missing_{}.doc", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        assert!(fill_template(&bytes, "SEKGZ202510240660", "电池/电芯", &out).is_err());
+        assert!(!out.exists(), "缺占位符时不应产出文件");
+        let _ = std::fs::remove_file(&stripped);
     }
 }
