@@ -15,7 +15,7 @@ fn replace_in_multiline(input: &str, project_no: String) -> String {
         .to_string()
 }
 
-fn check_project_no_format(project_no: &str) -> bool {
+pub(crate) fn check_project_no_format(project_no: &str) -> bool {
     let pattern = r"^[A-Z]EK[A-Z]{2}(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{4}$";
     let re = Regex::new(pattern).unwrap();
     re.is_match(project_no)

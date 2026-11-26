@@ -3,6 +3,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use crate::hotkey_handler::copy2::copy2_callback;
+use crate::hotkey_handler::project_doc::project_doc_callback;
 use crate::task_proxy::http_client::HttpClient;
 use crate::{config::ConfigManager, hotkey_handler::copy::copy_file_to_here};
 use aircraft_types::config::HotkeyConfig;
@@ -17,6 +18,7 @@ pub struct HotkeyManager {
     upload_handle: Mutex<Option<HotkeyHandle>>,
     pub search_handle: Mutex<Option<HotkeyHandle>>,
     pub copy_handle2: Mutex<Option<HotkeyHandle>>,
+    pub project_doc_handle: Mutex<Option<HotkeyHandle>>,
     pub config: Mutex<HotkeyConfig>,
     custom_hotkey_handle: Mutex<Option<Vec<HotkeyHandle>>>,
     log_tx: Sender<LogMessage>,
@@ -32,6 +34,7 @@ impl HotkeyManager {
             config: Mutex::new(config),
             search_handle: Mutex::new(None),
             copy_handle2: Mutex::new(None),
+            project_doc_handle: Mutex::new(None),
             custom_hotkey_handle: Mutex::new(None),
             log_tx,
         }
@@ -79,6 +82,25 @@ impl HotkeyManager {
                 }
             }
         }));
+
+        // 注册生成项目文档热键 (CTRL+SHIFT+E)
+        let project_doc_log_tx = log_tx.clone();
+        let project_doc_client = self.client.clone();
+        *self.project_doc_handle.lock().unwrap() =
+            Some(listen_path("CTRL+SHIFT+E".to_string(), move |folder| {
+                let log_tx = project_doc_log_tx.clone();
+                let client = project_doc_client.clone();
+                async move {
+                    if let Err(e) = project_doc_callback(folder, client).await {
+                        let current_time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+                        let _ = log_tx.send(LogMessage {
+                            time_stamp: current_time,
+                            level: "ERROR".to_string(),
+                            message: format!("生成项目文档失败: {}", e),
+                        });
+                    }
+                }
+            }));
 
         // 注册文件复制热键
         if config.copy_enable {
@@ -129,6 +151,11 @@ impl HotkeyManager {
 
         // 注销 Copy2 热键
         if let Some(handle) = self.copy_handle2.lock().unwrap().take() {
+            handle.unregister();
+        }
+
+        // 注销生成项目文档热键
+        if let Some(handle) = self.project_doc_handle.lock().unwrap().take() {
             handle.unregister();
         }
 

@@ -1,16 +1,43 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use aircraft_types::others::ProjectSalesRow;
+use clipboard_win::get_clipboard_string;
 use doce::document::Doc;
 use doce::replace::replace_all;
 
+use crate::hotkey_handler::copy2::check_project_no_format;
+use crate::task_proxy::http_client::HttpClient;
+
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+const TEMPLATE: &[u8] = include_bytes!("../../assets/1.doc");
 
 pub(crate) fn select_item_name(rows: &[ProjectSalesRow], project_no: &str) -> Result<String> {
     rows.iter()
         .find(|r| r.project_no == project_no)
         .map(|r| r.item_c_name.clone())
         .ok_or_else(|| format!("未找到项目编号 {} 对应的记录", project_no).into())
+}
+
+fn parse_project_no(raw: &str) -> Result<String> {
+    let project_no = raw.trim().to_string();
+    if project_no.is_empty() {
+        return Err("剪贴板内容为空".into());
+    }
+    if !check_project_no_format(&project_no) {
+        return Err("剪贴板内容不符合项目编号格式".into());
+    }
+    Ok(project_no)
+}
+
+pub async fn project_doc_callback(folder: PathBuf, client: Arc<HttpClient>) -> Result<()> {
+    let project_no = parse_project_no(&get_clipboard_string().unwrap_or_default())?;
+    let result = client.get_project_info(&project_no).await?;
+    let item_c_name = select_item_name(&result.rows, &project_no)?;
+    let output = folder.join(format!("{}.doc", project_no));
+    fill_template(TEMPLATE, &project_no, &item_c_name, &output)?;
+    Ok(())
 }
 
 fn fill_template(
@@ -120,6 +147,20 @@ mod tests {
         .unwrap();
         assert!(Doc::load(&out).is_ok());
         let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn parse_project_no_trims_whitespace() {
+        assert_eq!(
+            parse_project_no("  SEKGZ202510240660\r\n").unwrap(),
+            "SEKGZ202510240660"
+        );
+    }
+
+    #[test]
+    fn parse_project_no_rejects_empty_and_invalid() {
+        assert!(parse_project_no("   ").is_err());
+        assert!(parse_project_no("abc").is_err());
     }
 
     #[test]
