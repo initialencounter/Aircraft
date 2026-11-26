@@ -9,6 +9,25 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm-support", derive(Tsify))]
 #[cfg_attr(feature = "wasm-support", tsify(into_wasm_abi, from_wasm_abi))]
+pub struct QuerySalesResult {
+    pub rows: Vec<ProjectSalesRow>,
+}
+
+#[cfg_attr(feature = "napi-support", napi(object))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm-support", derive(Tsify))]
+#[cfg_attr(feature = "wasm-support", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSalesRow {
+    pub item_c_name: String,
+    pub project_no: String,
+    pub category: String,
+}
+
+#[cfg_attr(feature = "napi-support", napi(object))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm-support", derive(Tsify))]
+#[cfg_attr(feature = "wasm-support", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct QueryResult {
     pub rows: Vec<ProjectRow>,
 }

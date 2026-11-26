@@ -1,6 +1,5 @@
 use aircraft_types::{
-    logger::LogMessage,
-    others::{CaptchaResponse, QueryResult},
+    logger::LogMessage, others::{CaptchaResponse, QueryResult, QuerySalesResult},
 };
 use base64::engine::general_purpose;
 use base64::Engine;
@@ -287,6 +286,43 @@ impl HttpClient {
             }
         }
     }
+
+    pub async fn query_project_sales(&self, query_string: &str) -> Result<QuerySalesResult> {
+        let host = self.host.read().unwrap().clone();
+        let url = format!("https://{}/rest/sales/entrust?{}", &host, query_string);
+
+        let response = match self
+            .client
+            .get(&url)
+            .header("Host", &host)
+            .header("Referer", format!("https://{}/sales/entrust/list", &host))
+            .header("User-Agent", USER_AGENT)
+            .header(header::ACCEPT, "application/json")
+            .send()
+            .await
+        {
+            Ok(resp) => resp,
+            Err(e) => {
+                self.log("ERROR", &format!("请求失败: {}", e)).await;
+                return Err(Box::new(e));
+            }
+        };
+
+        if !response.status().is_success() {
+            let error_msg = format!("服务器返回错误状态码: {}", response.status());
+            self.log("ERROR", &error_msg).await;
+            return Err(error_msg.into());
+        }
+
+        match response.json().await {
+            Ok(result) => Ok(result),
+            Err(e) => {
+                self.log("ERROR", &format!("解析JSON失败: {}", e)).await;
+                Err(Box::new(e))
+            }
+        }
+    }
+
     pub async fn search_project_no(&self, project_no: &str) -> Result<(String, String)> {
         let (start_date, end_date) =
             parse_date(project_no).unwrap_or(("".to_string(), "".to_string()));
@@ -497,7 +533,7 @@ impl HttpClient {
         .await
     }
 
-    pub async fn get_project_info(&self, project_no: &str) -> Result<QueryResult> {
+    pub async fn get_project_info(&self, project_no: &str) -> Result<QuerySalesResult> {
         // 处理日期解析错误
         let (start_date, end_date) =
             parse_date(&project_no).map_err(|e| format!("解析日期失败: {}", e))?;
@@ -505,11 +541,11 @@ impl HttpClient {
         let system_id = project_no[0..3].to_lowercase();
 
         let query_string = format!(
-            "systemId={}&category=&projectNo={}&startDate={}&endDate={}&page=1&rows=10",
-            system_id, project_no, start_date, end_date
+            "systemId={}&reportType=&principal=&itemCEName=&payType=&startDate={}&endDate={}&page=1&rows=10",
+            system_id, start_date, end_date
         );
 
-        match self.query_project(&query_string).await {
+        match self.query_project_sales(&query_string).await {
             Ok(result) => Ok(result),
             Err(e) => {
                 self.log("ERROR", &format!("查询项目失败: {}", e)).await;
