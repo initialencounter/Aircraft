@@ -55,6 +55,7 @@ fn fill_template(
         std::process::id(),
         nanos
     ));
+    let staged = output.with_extension("doc.tmp");
 
     let result = (|| -> Result<()> {
         std::fs::write(&temp, template)?;
@@ -80,10 +81,14 @@ fn fill_template(
             return Err("模板中未找到“物品名称：”占位符".into());
         }
 
-        doc.save_copy(&temp, output)?;
+        // 先写到同目录暂存文件，完整写入后再原子替换目标，
+        // 避免 save_copy 内部“先复制输入再改写流”失败时把旧文件变成半成品。
+        doc.save_copy(&temp, &staged)?;
+        std::fs::rename(&staged, output)?;
         Ok(())
     })();
 
+    let _ = std::fs::remove_file(&staged);
     let _ = std::fs::remove_file(&temp);
     result
 }
@@ -145,7 +150,13 @@ mod tests {
             &out,
         )
         .unwrap();
-        assert!(Doc::load(&out).is_ok());
+        let text = String::from_utf16(&Doc::load(&out).unwrap().main_text().unwrap()).unwrap();
+        assert!(text.contains("项目编号：SEKGZ202510240660"), "{text}");
+        assert!(text.contains("物品名称：包装件"), "{text}");
+        assert!(
+            !out.with_extension("doc.tmp").exists(),
+            "暂存文件应已清理"
+        );
         let _ = std::fs::remove_file(&out);
     }
 
@@ -178,6 +189,25 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         assert!(fill_template(&bytes, "SEKGZ202510240660", "电池/电芯", &out).is_err());
         assert!(!out.exists(), "缺占位符时不应产出文件");
+        let _ = std::fs::remove_file(&stripped);
+    }
+
+    #[test]
+    fn fill_template_keeps_existing_output_when_placeholder_missing() {
+        let asset = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/1.doc"));
+        let mut doc = Doc::load(asset).unwrap();
+        replace_all(&mut doc, "项目编号：", "编号：", false).unwrap();
+        let stripped = std::env::temp_dir()
+            .join(format!("aircraft_stripped_keep_{}.doc", std::process::id()));
+        doc.save_copy(asset, &stripped).unwrap();
+        let bytes = std::fs::read(&stripped).unwrap();
+
+        let out =
+            std::env::temp_dir().join(format!("aircraft_keep_{}.doc", std::process::id()));
+        std::fs::write(&out, b"keep-me").unwrap();
+        assert!(fill_template(&bytes, "SEKGZ202510240660", "电池/电芯", &out).is_err());
+        assert_eq!(std::fs::read(&out).unwrap(), b"keep-me");
+        let _ = std::fs::remove_file(&out);
         let _ = std::fs::remove_file(&stripped);
     }
 }
