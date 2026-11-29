@@ -37,7 +37,32 @@ pub async fn project_doc_callback(folder: PathBuf, client: Arc<HttpClient>) -> R
     let item_c_name = select_item_name(&result.rows, &project_no)?;
     let output = folder.join(format!("{}.doc", project_no));
     fill_template(TEMPLATE, &project_no, &item_c_name, &output)?;
+    open_with_default_app(&output);
     Ok(())
+}
+
+fn open_with_default_app(path: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{PCWSTR, w};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let file: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: 文件名以 NUL 结尾且在调用期间有效；ShellExecuteW 是文档化的 shell 调用。
+    let _ = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            PCWSTR(file.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
 }
 
 fn fill_template(
@@ -101,7 +126,6 @@ mod tests {
         ProjectSalesRow {
             project_no: project_no.into(),
             item_c_name: item_c_name.into(),
-            category: "battery".into(),
         }
     }
 
