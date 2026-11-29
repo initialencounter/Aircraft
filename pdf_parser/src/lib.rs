@@ -1,9 +1,11 @@
 pub mod crypt;
 pub mod parse;
-#[cfg(not(feature = "wasm-support"))]
+// 按目标架构门控：这两个模块依赖原生 API，仅在 wasm32 目标下排除。
+// 不能用 feature 门控——feature 在工作区内会被统一激活，会把原生构建的模块也一起排除。
+#[cfg(not(target_arch = "wasm32"))]
 pub mod pdf_ocr;
 pub mod read;
-#[cfg(not(feature = "wasm-support"))]
+#[cfg(not(target_arch = "wasm32"))]
 pub mod inspector;
 
 // 从统一的 types 包导入类型
