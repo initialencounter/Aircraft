@@ -21,7 +21,6 @@ pub struct QuerySalesResult {
 pub struct ProjectSalesRow {
     pub item_c_name: String,
     pub project_no: String,
-    pub category: String,
 }
 
 #[cfg_attr(feature = "napi-support", napi(object))]
