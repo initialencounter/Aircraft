@@ -44,6 +44,7 @@ export const defaultConfig: Config = {
     }
   ],
   "testlabBlacklist": "",
+  "consignorBlacklist": "",
   "aircraftServer": "http://127.0.0.1:25455",
   "enableCheckAttachment": true,
   "enableLabelCheck": true,

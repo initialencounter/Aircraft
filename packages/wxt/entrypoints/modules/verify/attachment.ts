@@ -84,6 +84,17 @@ export async function checkLocalAttachment(
       }
     }
 
+    if (localConfig.consignorBlacklist.length) {
+      for (let lab of localConfig.consignorBlacklist.split('\n')) {
+        if (entrustData?.consignor?.includes(lab)) {
+          results.push({
+            ok: false,
+            result: `不出报告: ${lab}`,
+          })
+        }
+      }
+    }
+
     if (systemId === 'pek') {
       results.push(...checkPekAttachment(
         localConfig.enablePPOCR,
