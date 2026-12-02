@@ -7,6 +7,7 @@ interface ModelsWithFactory {
 
 export interface Config {
   consignorBlacklist: string
+  manufacturerBlacklist: string
   testlabBlacklist: string
   clearManufacturer?: boolean
   assigneeDiff: boolean
@@ -186,7 +187,9 @@ export const Config: Schema<Config> = Schema.intersect([
     testlabBlacklist: Schema.string()
       .role('textarea').default('').description("未采信的实验室名单"),
     consignorBlacklist: Schema.string()
-      .role('textarea').default('').description("委托方名单"),
+      .role('textarea').default('').description("委托方黑名单"),
+    manufacturerBlacklist: Schema.string()
+      .role('textarea').default('').description("制造商黑名单"),
     aircraftServer: Schema.string()
       .description('附件解析服务器地址（保留配置，以防万一 wasm 失效）')
       .default('http://127.0.0.1:25455'),

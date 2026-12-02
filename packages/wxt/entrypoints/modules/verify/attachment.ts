@@ -84,12 +84,23 @@ export async function checkLocalAttachment(
       }
     }
 
+    if (localConfig.manufacturerBlacklist.length) {
+      for (let lab of localConfig.manufacturerBlacklist.split('\n')) {
+        if (attachmentInfo?.summary?.manufacturer?.includes(lab)) {
+          results.push({
+            ok: false,
+            result: `制造商黑名单: ${lab}`,
+          })
+        }
+      }
+    }
+
     if (localConfig.consignorBlacklist.length) {
       for (let lab of localConfig.consignorBlacklist.split('\n')) {
         if (entrustData?.consignor?.includes(lab)) {
           results.push({
             ok: false,
-            result: `不出报告: ${lab}`,
+            result: `委托方黑名单: ${lab}`,
           })
         }
       }
