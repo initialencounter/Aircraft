@@ -329,8 +329,11 @@ async function entrypoint() {
       const limsStorage: Record<string, boolean | string> = {}
       for (const { key, systemId } of limsSystems) {
         const state = limsGlobal[key]
-        state.check = (document.getElementById(`limsGlobal${key}Check`) as HTMLInputElement)?.checked
-        state.amount = String((document.getElementById(`limsGlobal${key}Amount`) as HTMLInputElement)?.value) || '500.00'
+        // DOM 缺失时保留已加载的配置，避免把 undefined 当金额或静默跳过
+        const checkInput = document.getElementById(`limsGlobal${key}Check`) as HTMLInputElement | null
+        const amountInput = document.getElementById(`limsGlobal${key}Amount`) as HTMLInputElement | null
+        if (checkInput) state.check = checkInput.checked
+        if (amountInput) state.amount = amountInput.value || '500.00'
         limsStorage[`limsGlobal${key}Check`] = state.check
         limsStorage[`limsGlobal${key}Amount`] = state.amount
         if (state.check) {
