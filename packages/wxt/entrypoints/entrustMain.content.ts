@@ -61,6 +61,16 @@ async function entrypoint() {
   let assignRunning = false
   let globalAssignUser = ''
   let globalCheckAssignUser = true
+  const limsSystems = [
+    { key: 'Pek', name: '空运:', systemId: 'pek' },
+    { key: 'Sek', name: '海运:', systemId: 'sek' },
+    { key: 'Aek', name: '道路:', systemId: 'aek' },
+    { key: 'Rek', name: '铁路:', systemId: 'rek' },
+  ] as const
+  type LimsSystemKey = (typeof limsSystems)[number]['key']
+  const limsGlobal = Object.fromEntries(
+    limsSystems.map(({ key }) => [key, { check: true, amount: '500.00' }])
+  ) as Record<LimsSystemKey, { check: boolean; amount: string }>
   const Qmsg = getQmsg()
   const localConfig = await getLocalConfig()
   if (localConfig.enableSetEntrust === false) {
@@ -77,11 +87,26 @@ async function entrypoint() {
   if (localConfig.tagNextYear === true || localConfig.clearManufacturer === true) setTagNextYearListener()
   startListenAmount(localConfig.amount, localConfig.magneticAmount)
   chrome.storage.local.get(
-    ['assignUser', 'saveAndAssign', 'checkAssignUser'],
+    [
+      'assignUser',
+      'saveAndAssign',
+      'checkAssignUser',
+      ...limsSystems.flatMap(({ key }) => [
+        `limsGlobal${key}Check`,
+        `limsGlobal${key}Amount`,
+      ]),
+    ],
     async function (data) {
       const assignUser = data.assignUser as string
       globalAssignUser = assignUser
       globalCheckAssignUser = data.checkAssignUser === false ? false : true
+      for (const { key } of limsSystems) {
+        const state = limsGlobal[key]
+        state.check = data[`limsGlobal${key}Check`] === false ? false : true
+        state.amount = String(data[`limsGlobal${key}Amount`]) || '500.00'
+      }
+      console.log('start', limsGlobal)
+      await insertAssignCheckAndAmount()
       logger.log('保存并分配脚本运行中...', data)
       if (!(data.saveAndAssign === false))
         await insertSaveAndAssignButton(assignUser)
@@ -299,13 +324,43 @@ async function entrypoint() {
         hideMask()
         return
       }
-      const id = await saveFormData(data)
-      if (!id) {
+      console.log('saveAndAssign data:', data)
+      const dataToSave = []
+      const limsStorage: Record<string, boolean | string> = {}
+      for (const { key, systemId } of limsSystems) {
+        const state = limsGlobal[key]
+        state.check = (document.getElementById(`limsGlobal${key}Check`) as HTMLInputElement)?.checked
+        state.amount = String((document.getElementById(`limsGlobal${key}Amount`) as HTMLInputElement)?.value) || '500.00'
+        limsStorage[`limsGlobal${key}Check`] = state.check
+        limsStorage[`limsGlobal${key}Amount`] = state.amount
+        if (state.check) {
+          dataToSave.push({ ...data, amount: state.amount, systemId })
+        }
+      }
+      console.log(limsGlobal)
+      await chrome.storage.local.set(limsStorage)
+      console.log('dataToSave:', dataToSave)
+      if (!dataToSave.length) {
         assignRunning = false
         hideMask()
         return
       }
-      await okAssignTask(id, selectUid)
+      const ids: string[] = []
+      for (const item of dataToSave) {
+        const id = await saveFormData(item)
+        if (!id) {
+          assignRunning = false
+          hideMask()
+          continue
+        }
+        ids.push(id)
+      }
+      if (!ids.length) {
+        assignRunning = false
+        hideMask()
+        return
+      }
+      await okAssignTask(ids, selectUid)
     } catch (error) {
       logger.error(error)
     } finally {
@@ -340,13 +395,13 @@ async function entrypoint() {
     return id
   }
 
-  async function okAssignTask(id: string, uid: string) {
+  async function okAssignTask(ids: string[], uid: string) {
     if (uid === '2c91808478367c2801788230b248470e' && globalCheckAssignUser) {
       const res = confirm('确定主检员是正确的吗？')
       if (!res) return
     }
-    logger.log('okAssignTask:', id)
-    const receiveIds = await ReceiveSubmit([id], 'receive')
+    logger.log('okAssignTask:', ids)
+    const receiveIds = await ReceiveSubmit(ids, 'receive')
     if (!receiveIds.length) return
     logger.log('receiveIds:', receiveIds)
     const submitIds = await ReceiveSubmit(receiveIds, 'submit')
@@ -541,5 +596,67 @@ async function entrypoint() {
 
       window.addEventListener('pagehide', cleanup)
     }
+  }
+
+  async function insertAssignCheckAndAmount() {
+    const parentElement = await waitForElement(
+      'body > div.panel.easyui-fluid > div.easyui-panel.panel-body'
+    ) as HTMLDivElement | null
+    if (!parentElement) return
+    const bottomElement2 = document.createElement('div')
+    bottomElement2.id = 'entrustBottomFollower2'
+    bottomElement2.style.cssText = `
+        position: relative;
+      `
+
+    const bottomElement3 = document.createElement('div')
+    bottomElement3.id = 'entrustBottomFollower3'
+    bottomElement3.style.cssText = `
+        position: relative;
+      `
+
+    // 金额输入：只保留数字和一个小数点，小数最多两位；失焦时补齐两位小数
+    const sanitizeAmount = (raw: string) => {
+      const [intPart, ...decParts] = raw.replace(/[^\d.]/g, '').split('.')
+      return decParts.length ? `${intPart}.${decParts.join('').slice(0, 2)}` : intPart
+    }
+    const formatAmount = (raw: string) => {
+      const value = sanitizeAmount(raw)
+      return value && value !== '.' ? Number(value).toFixed(2) : ''
+    }
+
+    for (const { key, name } of limsSystems) {
+      const { check, amount } = limsGlobal[key]
+      // 文本和输入框绑定在同一个 label 里，即使顺序错乱也不会对错框
+      const checkLabel = document.createElement('label')
+      checkLabel.style.marginRight = '16px'
+      checkLabel.appendChild(document.createTextNode(name))
+      const checkInput = document.createElement('input')
+      checkInput.type = 'checkbox'
+      checkInput.id = `limsGlobal${key}Check`
+      checkInput.checked = check
+      checkLabel.appendChild(checkInput)
+      bottomElement2.appendChild(checkLabel)
+
+      const amountLabel = document.createElement('label')
+      amountLabel.style.marginRight = '16px'
+      amountLabel.appendChild(document.createTextNode(name))
+      const amountInput = document.createElement('input')
+      amountInput.type = 'text'
+      amountInput.id = `limsGlobal${key}Amount`
+      amountInput.value = formatAmount(amount)
+      amountInput.style.width = '80px'
+      amountInput.style.marginLeft = '10px'
+      amountInput.addEventListener('input', () => {
+        amountInput.value = sanitizeAmount(amountInput.value)
+      })
+      amountInput.addEventListener('blur', () => {
+        amountInput.value = formatAmount(amountInput.value)
+      })
+      amountLabel.appendChild(amountInput)
+      bottomElement3.appendChild(amountLabel)
+    }
+    parentElement.appendChild(bottomElement2)
+    parentElement.appendChild(bottomElement3)
   }
 }
