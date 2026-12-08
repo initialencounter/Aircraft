@@ -2,7 +2,10 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::atomic::Ordering,
+    time::Duration,
 };
+
+use tokio::time::sleep;
 
 use aircraft_types::project::ProjectInfoWithPrincipal;
 
@@ -60,7 +63,10 @@ pub async fn rename(dir: &str) -> io::Result<()> {
         // 二维码文本可能短于 17 字节或第 17 字节不在字符边界上，不能直接切片
         let project_number = qr_text.get(..17).unwrap_or(&qr_text).to_string();
 
-        let info = match client.get_scan_project_info(&project_number).await {
+        let info = client.get_scan_project_info(&project_number).await;
+        // 逐个文件查询项目信息，限制请求频率，避免短时间内请求过多拖垮服务
+        sleep(Duration::from_millis(300)).await;
+        let info = match info {
             Ok(info) => info,
             Err(e) => {
                 client
