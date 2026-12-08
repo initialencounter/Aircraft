@@ -41,6 +41,8 @@ pub struct ProjectRow {
     pub item_e_name: String,
     pub edit_status: i64,
     pub project_id: String,
+    pub entrust_id: String,
+    pub principal_name: String,
     pub project_no: String,
     pub category: String,
 }

@@ -60,6 +60,7 @@ export interface CaptchaResponse {
 export interface ChatRequest {
   messages: Array<Message>
   model: string
+  thinking: Thinking
   temperature: number
   responseFormat: ResponseFormat
 }
@@ -157,7 +158,7 @@ export interface LLMConfig {
   baseUrl: string
   apiKey: string
   model: string
-  thinking: boolean
+  thinking?: boolean
 }
 
 export interface LoginRequest {
@@ -176,10 +177,15 @@ export interface LogMessage {
 export interface Message {
   content: string
   role: string
+  reasoningContent?: string
 }
 
 export interface OtherConfig {
   queryServerHost: string
+  /** 是否启用批量重命名目录监听 */
+  batchRenameWatchEnabled: boolean
+  /** 批量重命名监听目录，为空表示不监听 */
+  batchRenameWatchDir: string
 }
 
 export interface OtherInfo {
@@ -208,17 +214,43 @@ export interface PdfReadResult {
   image?: Array<number>
 }
 
+export interface ProjectInfo {
+  itemCname: string
+  itemEname: string
+  model?: string
+  otherDescribeCAddition: string
+}
+
+export interface ProjectInfoWithPrincipal {
+  principalName: string
+  itemCname: string
+  itemEname: string
+  model?: string
+  otherDescribeCAddition: string
+}
+
 export interface ProjectRow {
   itemCName: string
   itemEName: string
   editStatus: number
   projectId: string
+  entrustId: string
+  principalName: string
   projectNo: string
   category: string
 }
 
+export interface ProjectSalesRow {
+  itemCName: string
+  projectNo: string
+}
+
 export interface QueryResult {
   rows: Array<ProjectRow>
+}
+
+export interface QuerySalesResult {
+  rows: Array<ProjectSalesRow>
 }
 
 export interface ResponseFormat {
@@ -257,7 +289,6 @@ export interface SegmentResult {
   label: string
   confidence: number
   mask: Array<Array<number>>
-  polygon: Array<Array<number>>
 }
 
 export interface ServerConfig {
@@ -335,6 +366,11 @@ export interface SummaryInfo {
   projectNo: string
   /** 签发日期 */
   issueDate: string
+}
+
+/** Thinking */
+export interface Thinking {
+  thinkingType: string
 }
 
 export interface Usage {

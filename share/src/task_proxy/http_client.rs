@@ -1,5 +1,7 @@
 use aircraft_types::{
-    logger::LogMessage, others::{CaptchaResponse, QueryResult, QuerySalesResult},
+    logger::LogMessage,
+    others::{CaptchaResponse, QueryResult, QuerySalesResult},
+    project::{ProjectInfo, ProjectInfoWithPrincipal},
 };
 use base64::engine::general_purpose;
 use base64::Engine;
@@ -323,7 +325,10 @@ impl HttpClient {
         }
     }
 
-    pub async fn search_project_no(&self, project_no: &str) -> Result<(String, String)> {
+    pub async fn search_project_no(
+        &self,
+        project_no: &str,
+    ) -> Result<(String, String, String, String, i64)> {
         let (start_date, end_date) =
             parse_date(project_no).unwrap_or(("".to_string(), "".to_string()));
         let system_id = project_no[0..3].to_lowercase();
@@ -339,17 +344,12 @@ impl HttpClient {
                 .await;
             return Err("未找到项目ID".into());
         }
-        if result.rows[0].edit_status > 2 {
-            self.log(
-                "ERROR",
-                &format!("没有权限修改: {:?}", result.rows[0].project_id),
-            )
-            .await;
-            return Err("没有权限修改".into());
-        }
         Ok((
             result.rows[0].project_id.clone(),
             result.rows[0].category.clone(),
+            result.rows[0].entrust_id.clone(),
+            result.rows[0].principal_name.clone(),
+            result.rows[0].edit_status,
         ))
     }
 
@@ -515,6 +515,14 @@ impl HttpClient {
                 Ok(project) => {
                     project_id = project.0;
                     category = project.1;
+                    if project.4 > 2 {
+                        self.log(
+                            "ERROR",
+                            &format!("没有权限修改: {:?}", &file_info.project_no),
+                        )
+                        .await;
+                        return Err("没有权限修改".into());
+                    }
                 }
                 Err(e) => {
                     return Err(e);
@@ -550,6 +558,54 @@ impl HttpClient {
             Err(e) => {
                 self.log("ERROR", &format!("查询项目失败: {}", e)).await;
                 Err(format!("查询项目失败: {}", e).into())
+            }
+        }
+    }
+
+    pub async fn get_scan_project_info(
+        &self,
+        project_no: &str,
+    ) -> Result<ProjectInfoWithPrincipal> {
+        let (project_id, category, entrust_id, principal_name, _) =
+            self.search_project_no(project_no).await?;
+        let system_id = project_no[0..3].to_lowercase();
+        let host = self.host.read().unwrap().clone();
+        let response = self
+            .client
+            .get(format!(
+                "https://{}/rest/{}/inspect/{}/{}",
+                host, system_id, category, project_id
+            ))
+            .header("Host", &host)
+            .header(
+                "Referer",
+                format!(
+                    "https://{}/{}/inspect?projectId={}&entrustId={}&category={}&from=query",
+                    host, system_id, project_id, entrust_id, category
+                ),
+            )
+            .header("User-Agent", USER_AGENT)
+            .header(header::ACCEPT, "application/json")
+            .send()
+            .await?;
+
+        if !response.status().is_success() {
+            let error_msg = format!("服务器返回错误状态码: {}", response.status());
+            self.log("ERROR", &error_msg).await;
+            return Err(error_msg.into());
+        }
+
+        match response.json::<ProjectInfo>().await {
+            Ok(result) => Ok(ProjectInfoWithPrincipal {
+                principal_name,
+                item_cname: result.item_cname,
+                item_ename: result.item_ename,
+                model: result.model,
+                other_describe_c_addition: result.other_describe_c_addition,
+            }),
+            Err(e) => {
+                self.log("ERROR", &format!("解析JSON失败: {}", e)).await;
+                Err(Box::new(e))
             }
         }
     }

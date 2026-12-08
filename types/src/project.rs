@@ -52,3 +52,39 @@ pub struct SearchProperty {
     pub url: String,
     pub search_text: String,
 }
+
+
+
+
+#[cfg_attr(feature = "napi-support", napi(object))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm-support", derive(Tsify))]
+#[cfg_attr(feature = "wasm-support", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectInfo {
+    #[serde(rename = "itemCName")]
+    pub item_cname: String,
+    #[serde(rename = "itemEName")]
+    pub item_ename: String,
+    #[serde(alias = "model", alias = "btyKind")]
+    pub model: Option<String>,
+    #[serde(alias = "otherDescribeCAddition", alias = "goodsInfoCn", alias = "otherDescCn")]
+    pub other_describe_c_addition: String,
+}
+
+#[cfg_attr(feature = "napi-support", napi(object))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm-support", derive(Tsify))]
+#[cfg_attr(feature = "wasm-support", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectInfoWithPrincipal {
+    pub principal_name: String,
+    #[serde(rename = "itemCName")]
+    pub item_cname: String,
+    #[serde(rename = "itemEName")]
+    pub item_ename: String,
+    #[serde(alias = "model", alias = "btyKind")]
+    pub model: Option<String>,
+    #[serde(alias = "otherDescribeCAddition", alias = "goodsInfoCn", alias = "otherDescCn")]
+    pub other_describe_c_addition: String,
+}

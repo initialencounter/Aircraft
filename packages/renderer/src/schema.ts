@@ -55,6 +55,12 @@ export const LlmConfigSchema: Schema<LLMConfig> = Schema.object({
 
 export const OtherConfigSchema: Schema<OtherConfig> = Schema.object({
   queryServerHost: Schema.string().description('技术部备注查询服务器地址').default('192.168.0.32'),
+  batchRenameWatchEnabled: Schema.boolean()
+    .description('启用批量重命名目录监听')
+    .default(false),
+  batchRenameWatchDir: Schema.string()
+    .description('批量重命名监听目录')
+    .default(''),
 }).description('其他设置')
 
 export interface Config {

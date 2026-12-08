@@ -187,3 +187,102 @@ export function checkName(
 //   '可充电锂离子电池',
 //   'Rechargeable Li-ion Battery'
 // ))
+
+function findAllPositions1(str: string, searchStr: string): number[] {
+  const positions = [];
+  let pos = str.indexOf(searchStr);
+
+  while (pos !== -1) {
+    positions.push(pos);
+    pos = str.indexOf(searchStr, pos + 1);
+  }
+  positions.reverse()
+  return positions;
+}
+export function getName(
+  packageType: '0' | '1' | '2',
+  formCName: string,
+  model: string,
+): string {
+  formCName = formCName.trim().replace(/<[^>]+>/g, '')
+  model = model.trim()
+  const indexModel = findAllPositions1(formCName, model)
+  let name = ''
+  // console.log({
+  //   splitCNameWithModel,
+  //   splitENameWithModel,
+  //   indexModel,
+  //   indexEModel,
+  // })
+  switch (packageType) {
+    case '0':
+      name = model
+      break
+    case '1':
+      const packCPosition = formCName.search(/与(.+)包装在一起/)
+      const wattHourPosition = formCName.search(/\s?\d+\.?\d+\s?[mMkK]?[Ww][Hh]/)
+      // 设备名称在前面 与xxx电池包装在一起
+      if (packCPosition < wattHourPosition) {
+        name = formCName.substring(0, indexModel[0]) + "电池" + model
+      } else {// 电池名称在前面
+        name = formCName.substring(packCPosition + 1).replace("包装在一起","") + "电池" + model
+      }
+      break
+    case '2':
+      const indexKeyWord = formCName.indexOf('内置')
+      name = formCName.substring(0, indexKeyWord -3) + "电池" + model
+      break
+  }
+
+  return name
+}
+
+console.log(getName('1',
+  '移动 POS 机 QPOS Plus（与可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh 包装在一起）',
+  'QPOS Plus',
+))
+
+console.log(getName('1',
+  '可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh QPOS Plus（与移动 POS 机包装在一起）',
+  'QPOS Plus',
+))
+
+console.log(getName('1',
+  '智能门锁锂电池组 HK-03 7.4V 5000mAh 37Wh （与智能门锁 A10包装在一起）',
+  'HK-03',
+))
+
+console.log(getName('0',
+  'QPOS Plus 可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh',
+  'QPOS Plus',
+))
+
+console.log(getName('0',
+  '可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh',
+  'QPOS Plus',
+))
+
+console.log(getName('0',
+  'QPOS Plus 可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh',
+  'QPOS Plus',
+))
+
+console.log(getName('0',
+  '可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh',
+  'QPOS Plus',
+))
+
+console.log(getName('2',
+  '移动 POS 机 QPOS Plus（内置可充电锂离子电池 QPOS Plus 3.7V 1800mAh 6.66Wh）',
+  'QPOS Plus',
+))
+
+console.log(getName('2',
+  '移动 POS 机 QPOS Plus（内置可充电锂离子电池 QPOS 3.7V 1800mAh 6.66Wh）',
+  'QPOS',
+))
+
+console.log(getName('2',
+  '移动 POS 机 Plus（内置可充电锂离子电池 QPOS 3.7V 1800mAh 6.66Wh）',
+  'QPOS',
+))

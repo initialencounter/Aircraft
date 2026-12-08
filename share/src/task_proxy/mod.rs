@@ -1,4 +1,5 @@
 use crate::config::ConfigManager;
+use crate::manager::batch_rename_watcher::BatchRenameWatcherManager;
 use crate::manager::clipboard_snapshot_manager::ClipboardSnapshotManager;
 use crate::manager::hotkey_manager::HotkeyManager;
 use crate::utils::uploader::FileManager;
@@ -44,6 +45,13 @@ pub async fn run(mut shutdown_rx: watch::Receiver<bool>, log_tx: Sender<LogMessa
     hotkey_manager.start();
     let clipboard_snapshot_manager = Arc::new(ClipboardSnapshotManager::new());
     clipboard_snapshot_manager.start();
+    let batch_rename_watcher = Arc::new(BatchRenameWatcherManager::new(
+        config.other.batch_rename_watch_enabled,
+        config.other.batch_rename_watch_dir.clone(),
+        tokio::runtime::Handle::current(),
+        log_tx.clone(),
+    ));
+    batch_rename_watcher.start();
     let pdf_ocr_service = PdfOcrService::new(Some(log_tx.clone())).with_lang("chi_sim+eng");
     let server_handle = webhook::apply_webhook(
         config.server.port,
@@ -51,6 +59,7 @@ pub async fn run(mut shutdown_rx: watch::Receiver<bool>, log_tx: Sender<LogMessa
         file_manager,
         hotkey_manager,
         clipboard_snapshot_manager,
+        batch_rename_watcher.clone(),
         pdf_ocr_service,
     )
     .await;
@@ -61,6 +70,7 @@ pub async fn run(mut shutdown_rx: watch::Receiver<bool>, log_tx: Sender<LogMessa
             _ = shutdown_rx.changed() => {
                 if *shutdown_rx.borrow() {
                     server_handle.abort();
+                    batch_rename_watcher.stop();
                     break;
                 }
             }

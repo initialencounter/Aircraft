@@ -221,6 +221,7 @@ export interface SegmentResult {
     label: string;
     confidence: number;
     mask: number[][];
+    polygon: Array<Array<number>>
 }
 
 export interface ServerConfig {

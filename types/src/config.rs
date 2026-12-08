@@ -146,12 +146,20 @@ impl Config {
 #[serde(rename_all = "camelCase")]
 pub struct OtherConfig {
     pub query_server_host: String,
+    /// 是否启用批量重命名目录监听
+    #[serde(default)]
+    pub batch_rename_watch_enabled: bool,
+    /// 批量重命名监听目录，为空表示不监听
+    #[serde(default)]
+    pub batch_rename_watch_dir: String,
 }
 
 impl OtherConfig {
     pub fn default() -> Self {
         OtherConfig {
             query_server_host: "192.168.0.32".to_string(),
+            batch_rename_watch_enabled: false,
+            batch_rename_watch_dir: String::new(),
         }
     }
 }

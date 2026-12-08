@@ -62,6 +62,8 @@ const defaultConfig: Config = {
   },
   other: {
     queryServerHost: '192.168.0.195',
+    batchRenameWatchEnabled: false,
+    batchRenameWatchDir: '',
   },
 }
 const loading = ref(false)

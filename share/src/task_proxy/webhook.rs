@@ -2,6 +2,7 @@ use super::http_client::HttpClient;
 use crate::attachment_parser::get_attachment_info;
 use crate::config::ConfigManager;
 use crate::hotkey_handler::copy::{search, search_property};
+use crate::manager::batch_rename_watcher::BatchRenameWatcherManager;
 use crate::manager::clipboard_snapshot_manager::{
     add_clipboard_snapshot_config, get_clipboard_snapshot_configs,
     remove_clipboard_snapshot_config, ClipboardSnapshotManager,
@@ -64,6 +65,7 @@ struct AppState {
     file_manager: Arc<FileManager>,
     hotkey_manager: Arc<HotkeyManager>,
     clipboard_snapshot_manager: Arc<ClipboardSnapshotManager>,
+    batch_rename_watcher: Arc<BatchRenameWatcherManager>,
     pdf_ocr_service: PdfOcrService,
 }
 
@@ -73,6 +75,7 @@ pub async fn apply_webhook(
     file_manager: Arc<FileManager>,
     hotkey_manager: Arc<HotkeyManager>,
     clipboard_snapshot_manager: Arc<ClipboardSnapshotManager>,
+    batch_rename_watcher: Arc<BatchRenameWatcherManager>,
     pdf_ocr_service: PdfOcrService,
 ) -> JoinHandle<()> {
     let (listener, current_port) = bind_available_port(port).await.unwrap();
@@ -90,6 +93,7 @@ pub async fn apply_webhook(
         file_manager,
         hotkey_manager,
         clipboard_snapshot_manager,
+        batch_rename_watcher,
         pdf_ocr_service,
     };
 
@@ -103,6 +107,10 @@ pub async fn apply_webhook(
         .route(
             "/get-attachment-info/{project_no}",
             get(get_attachment_info_handler),
+        )
+        .route(
+            "/get-scan-project-info/{project_no}",
+            get(get_scan_project_info_handler),
         )
         .route("/get-summary-info", post(get_summary_info_handler))
         .route("/upload-llm-files", post(upload_llm_files_handler))
@@ -197,6 +205,24 @@ async fn get_attachment_info_handler(
     }
 }
 
+async fn get_scan_project_info_handler(
+    State(state): State<AppState>,
+    Path(project_no): Path<String>,
+) -> Response {
+    state
+        .client
+        .log("INFO", &format!("GET /get-scan-project-info: {:?}", project_no))
+        .await;
+
+    match state.client.get_scan_project_info(&project_no).await {
+        Ok(result) => Json(result).into_response(),
+        Err(e) => Json(CustomError {
+            message: format!("获取项目信息失败: {}", e),
+        })
+        .into_response(),
+    }
+}
+
 async fn get_summary_info_handler(mut multipart: Multipart) -> Response {
     match handle_summary_parse(&mut multipart).await {
         Ok(summary_info) => Json(summary_info).into_response(),
@@ -280,8 +306,15 @@ async fn get_config_handler() -> Json<Config> {
     Json(ConfigManager::get_config())
 }
 
-async fn save_config_handler(Json(config): Json<Config>) -> Json<serde_json::Value> {
+async fn save_config_handler(
+    State(state): State<AppState>,
+    Json(config): Json<Config>,
+) -> Json<serde_json::Value> {
     ConfigManager::save_config(&config);
+    state.batch_rename_watcher.update_config(
+        config.other.batch_rename_watch_enabled,
+        config.other.batch_rename_watch_dir.clone(),
+    );
     if config.server.debug {
         crate::task_proxy::http_client::DEBUG_MODE
             .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -299,6 +332,10 @@ async fn reload_config_handler(
     ConfigManager::save_config(&config);
     state.hotkey_manager.reload();
     state.clipboard_snapshot_manager.reload();
+    state.batch_rename_watcher.update_config(
+        config.other.batch_rename_watch_enabled,
+        config.other.batch_rename_watch_dir.clone(),
+    );
     Json(serde_json::json!({"success": true, "message": "配置已重载"}))
 }
 
