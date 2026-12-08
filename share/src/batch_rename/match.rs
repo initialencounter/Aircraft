@@ -79,7 +79,7 @@ pub fn get_name(package_type: &str, form_c_name: &str, model: Option<String>) ->
             let index_keyword = js_index_of(&form_c_name, "内置");
             format!(
                 "{} ({})",
-                js_substring(&form_c_name, 0, index_keyword - 3),
+                js_substring(&form_c_name, 0, index_keyword - 1),
                 model
             )
         }

@@ -3,10 +3,7 @@ import { useRoute } from 'vue-router'
 import {
   Box,
   Document,
-  Files,
   House,
-  MoonNight,
-  Notebook,
   Search,
   Setting,
 } from '@element-plus/icons-vue'
@@ -35,24 +32,9 @@ const menuItems = [
     icon: Document,
   },
   {
-    path: '/summary_parse',
-    label: '概要解析',
-    icon: MoonNight,
-  },
-  {
-    path: '/drop_stack_parse',
-    label: '跌落堆码比对',
-    icon: Files,
-  },
-  {
     path: '/searchTNotes',
     label: '技术部备注',
     icon: Search,
-  },
-  {
-    path: '/clipkeeper',
-    label: '剪贴板快照',
-    icon: Notebook,
   },
 ]
 </script>

@@ -140,9 +140,9 @@ pub fn rename_with_info(
         .replace("有限公司", "");
     let new_file_name = format!(
         "{}-{}-{}-{}",
+        project_number.trim(),
         principal_name.trim(),
         good_name.trim(),
-        project_number.trim(),
         ship_type
     );
     Ok(sanitize_file_name(&new_file_name))
