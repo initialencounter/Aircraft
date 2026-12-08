@@ -54,7 +54,7 @@ export const LlmConfigSchema: Schema<LLMConfig> = Schema.object({
 }).description('服务设置')
 
 export const OtherConfigSchema: Schema<OtherConfig> = Schema.object({
-  queryServerHost: Schema.string().description('技术部备注查询服务器地址').default('192.168.0.195'),
+  queryServerHost: Schema.string().description('技术部备注查询服务器地址').default('192.168.0.32'),
 }).description('其他设置')
 
 export interface Config {

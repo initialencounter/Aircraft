@@ -151,7 +151,7 @@ pub struct OtherConfig {
 impl OtherConfig {
     pub fn default() -> Self {
         OtherConfig {
-            query_server_host: "192.168.0.195".to_string(),
+            query_server_host: "192.168.0.32".to_string(),
         }
     }
 }
