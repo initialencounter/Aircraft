@@ -70,6 +70,21 @@ impl BatchRenameWatcherManager {
         self.start();
     }
 
+    /// 立即触发一次扫描（例如登录成功后），未启用或目录为空时忽略。
+    pub fn scan_once(&self) {
+        let enabled = *self.enabled.lock().unwrap();
+        let dir = self.watch_dir.lock().unwrap().clone();
+        if !enabled || dir.trim().is_empty() {
+            return;
+        }
+        spawn_scan(
+            dir,
+            self.runtime.clone(),
+            self.log_tx.clone(),
+            self.scan_lock.clone(),
+        );
+    }
+
     /// 配置变化时调用：仅当开关或路径变化才重启监听器。
     pub fn update_config(&self, enabled: bool, watch_dir: String) {
         let changed = {

@@ -568,6 +568,7 @@ impl HttpClient {
     ) -> Result<ProjectInfoWithPrincipal> {
         let (project_id, category, entrust_id, principal_name, _) =
             self.search_project_no(project_no).await?;
+        let category = if category == "magnetic".to_string() { "chemical" } else { &category };
         let system_id = project_no[0..3].to_lowercase();
         let host = self.host.read().unwrap().clone();
         let response = self

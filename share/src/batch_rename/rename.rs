@@ -1,12 +1,13 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::atomic::Ordering,
 };
 
 use aircraft_types::project::ProjectInfoWithPrincipal;
 
 use crate::batch_rename::{r#match::get_name, read_qr_from_pdf_first_page};
-use crate::task_proxy::get_http_client;
+use crate::task_proxy::{get_http_client, LOGIN_STATUS};
 
 fn is_pdf(path: &Path) -> bool {
     path.extension()
@@ -19,6 +20,13 @@ pub async fn rename(dir: &str) -> io::Result<()> {
     let Some(client) = get_http_client() else {
         return Err(io::Error::other("HTTP 客户端未就绪，跳过批量重命名"));
     };
+    // 查询项目信息依赖登录态，未登录时直接退出，等登录成功后再触发扫描
+    if !LOGIN_STATUS.load(Ordering::Relaxed) {
+        client
+            .log("INFO", "[批量重命名] 未登录，跳过本次扫描")
+            .await;
+        return Ok(());
+    }
     client
         .log("INFO", &format!("[批量重命名] 开始扫描目录: {dir}"))
         .await;
@@ -72,6 +80,7 @@ pub async fn rename(dir: &str) -> io::Result<()> {
             .unwrap_or("pdf");
         // 目标名称已存在时追加 (1)、(2)…，避免覆盖已有文件
         let target = unique_target_path(&path, &base_name, ext);
+        client.log("INFO",&format!("重命名: {} -> {}.{}, {}", file_name, base_name, ext, target.display())).await;
         fs::rename(&path, &target)?;
         client
             .log(
@@ -136,7 +145,21 @@ pub fn rename_with_info(
         project_number.trim(),
         ship_type
     );
-    Ok(new_file_name)
+    Ok(sanitize_file_name(&new_file_name))
+}
+
+/// 清洗文件名：替换 Windows 不允许出现在文件名中的字符和控制字符，
+/// 并去掉结尾的点和空格（Windows 会静默丢弃它们，导致目标路径与预期不一致）。
+fn sanitize_file_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    cleaned.trim_end_matches([' ', '.']).to_string()
 }
 
 #[cfg(test)]
@@ -144,6 +167,24 @@ mod tests {
     use crate::batch_rename::QrFromPdfError;
 
     use super::*;
+
+    #[test]
+    fn sanitize_replaces_invalid_chars() {
+        assert_eq!(
+            sanitize_file_name(r#"A/B\C:D*E?F"G<H>I|J"#),
+            "A_B_C_D_E_F_G_H_I_J"
+        );
+    }
+
+    #[test]
+    fn sanitize_replaces_control_chars() {
+        assert_eq!(sanitize_file_name("A\tB\nC"), "A_B_C");
+    }
+
+    #[test]
+    fn sanitize_trims_trailing_dots_and_spaces() {
+        assert_eq!(sanitize_file_name("名称 . . "), "名称");
+    }
 
     #[tokio::test]
     async fn scan_1() -> Result<(), QrFromPdfError> {

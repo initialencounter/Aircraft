@@ -293,6 +293,10 @@ async fn login_handler(
     {
         Ok(res) => {
             println!("Login success: {:?}", res);
+            // 登录前已存在的 PDF 不会产生文件事件，登录后补扫一次
+            if res.success {
+                state.batch_rename_watcher.scan_once();
+            }
             Json(serde_json::json!(res)).into_response()
         }
         Err(e) => Json(CustomError {
