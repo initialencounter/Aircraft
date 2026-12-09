@@ -1,18 +1,8 @@
-mod rename;
 mod r#match;
+mod rename;
+use pdfium_render::prelude::*;
 pub use rename::rename;
 use std::path::Path;
-use once_cell::sync::Lazy;
-use rxing::{
-    common::HybridBinarizer,
-    qrcode::QRCodeReader,
-    BinaryBitmap,
-    Luma8LuminanceSource,
-    ImmutableReader,
-    DecodeHintValue,
-    DecodeHints,
-};
-use pdfium_render::prelude::*;
 
 #[derive(Debug)]
 pub enum QrFromPdfError {
@@ -32,14 +22,6 @@ impl std::fmt::Display for QrFromPdfError {
 }
 impl std::error::Error for QrFromPdfError {}
 
-// 全局单例，线程安全，避免重复构造 reader
-static QR_READER: Lazy<QRCodeReader> = Lazy::new(QRCodeReader::default);
-
-/// 依次尝试的渲染宽度。低分辨率优先：像素少、更快，且降采样能抹平压缩扫描件的噪点；
-/// 小宽度失败（如二维码本身很小）时再逐步提高分辨率。
-const RENDER_WIDTHS: [i32; 8] = [600, 700, 800, 900, 1000, 500, 1200, 2000];
-
-/// 读取 PDF 第一页中的第一个二维码文本。
 pub fn read_qr_from_pdf_first_page(
     pdf_path: impl AsRef<Path>,
     password: Option<&str>,
@@ -51,85 +33,153 @@ pub fn read_qr_from_pdf_first_page(
         .map_err(QrFromPdfError::Pdfium)?;
 
     // 2. 只取第一页
-    let page = document
-        .pages()
-        .get(0)
-        .map_err(QrFromPdfError::Pdfium)?;
+    let page = document.pages().get(0).map_err(QrFromPdfError::Pdfium)?;
+    for (_index, object) in page.objects().iter().enumerate() {
+        let Some(image) = object.as_image_object() else {
+            continue;
+        };
 
-    // 3. 单个固定宽度并不可靠：JPEG 压缩过的扫描件在较大渲染宽度下，
-    //    背景水印和压缩噪点会干扰二值化导致解码失败，而降采样到较小宽度反而能成功。
-    //    且成功率随宽度非单调变化，因此按多个宽度依次尝试，取第一个成功的结果。
-    let mut last_err = QrFromPdfError::NoQrFound;
-    for width in RENDER_WIDTHS {
-        match decode_first_page(&page, width) {
-            Ok(text) => return Ok(text),
-            Err(e) => last_err = e,
+        // get_raw_image_data 返回的是 PDF 内的编码数据（如 JPEG 流），不能按像素索引；
+        // 需先解码成像素，再转灰度。
+        let luma = image.get_raw_image().unwrap().to_luma8();
+        let (width, height) = luma.dimensions();
+        // 先裁出右下角二维码区域，再把整张裁好的图送进 rqrr 管线（函数内部不再二次裁剪）。
+        let (raw, width, height) = crop_bottom_right(luma.into_raw(), width, height, 1usize);
+        let text = decode_first_page_rqrr(raw, width, height)?;
+        println!("{}-{}-{}", text, width, height);
+        if text.is_empty() {
+            continue;
         }
+        return Ok(text);
     }
-    Err(last_err)
+
+    Err(QrFromPdfError::NoQrFound)
 }
 
-/// 按指定页面宽度渲染第一页，并解码其中的第一个二维码。
-fn decode_first_page(page: &PdfPage<'_>, target_width: i32) -> Result<String, QrFromPdfError> {
-    // 渲染配置：2000px 上限保证高分辨率回退时 QR 模块足够清晰
-    let render_config = PdfRenderConfig::new()
-        .set_target_width(target_width)
-        .set_maximum_height(2000);
+/// 固定阈值扫描的灰度阈值。低对比度扫描件的二维码模块是浅灰色，
+/// 单一自适应阈值会把浅色模块判错，故用一组固定阈值分别尝试。
+const FALLBACK_THRESHOLDS: [u8; 10] = [100, 110, 120, 130, 90, 140, 80, 150, 160, 170];
 
-    let bitmap = page
-        .render_with_config(&render_config)
-        .map_err(QrFromPdfError::Pdfium)?;
-
-    let width = bitmap.width() as usize;
-    let height = bitmap.height() as usize;
-
-    // 直接从 BGRA 缓冲原地提取 Luma（Rec.709 权重，与 image::to_luma8 一致），
-    // 跳过 DynamicImage 的 RGBA 转换和第二次分配。
-    // BGRA 每像素 4 字节，stride 恒为 width*4；写入位置始终落后于读取位置，
-    // 因此原地压缩不会覆盖尚未读取的像素。
-    let mut raw = bitmap.as_raw_bytes();
-    drop(bitmap); // 像素已拷出，尽早释放 pdfium 位图缓冲
-
-    let pixels = width * height;
-    for i in 0..pixels {
-        let b = raw[4 * i] as u32;
-        let g = raw[4 * i + 1] as u32;
-        let r = raw[4 * i + 2] as u32;
-        raw[i] = ((2126 * r + 7152 * g + 722 * b) / 10000) as u8;
-    }
-    raw.truncate(pixels);
-
-    // 构造 rxing 解码管线
-    let source = Luma8LuminanceSource::new(raw, width as u32, height as u32)
-        .map_err(|e| QrFromPdfError::Decode(format!("{e:?}")))?;
-    let binarizer = HybridBinarizer::new(source);
-    let mut bitmap = BinaryBitmap::new(binarizer);
-
-    // immutable_decode 不需要 mut reader，适合静态复用
-    // TRY_HARDER：默认检测策略对这类小尺寸二维码识别率低，开启后可在同一分辨率下稳定解码
-    let hints = DecodeHints::default().with(DecodeHintValue::TryHarder(true));
-    let result = QR_READER
-        .immutable_decode_with_hints(&mut bitmap, &hints)
-        .map_err(|e| QrFromPdfError::Decode(format!("{e:?}")))?;
-
-    let text = result.getText().to_string();
-    if text.is_empty() {
+/// rxing 全部宽度失败后的兜底解码。
+///
+/// 这类 PDF 的二维码印刷尺寸小、扫描模糊，模块边缘发灰，自适应二值化会产生
+/// 大量误判。改为：对传入的、已裁好的二维码区域按固定阈值二值化 → 3 倍 Lanczos
+/// 放大 → 交给 rqrr 检测解码。调用方需先用 `crop_bottom_right` 裁出二维码区域。
+///
+fn decode_first_page_rqrr(raw: Vec<u8>, width: u32, height: u32) -> Result<String, QrFromPdfError> {
+    if width == 0 || height == 0 {
         return Err(QrFromPdfError::NoQrFound);
     }
-    Ok(text)
+
+    for threshold in FALLBACK_THRESHOLDS {
+        let binary = image::GrayImage::from_fn(width, height, |x, y| {
+            let v = raw[(y * width + x) as usize];
+            image::Luma([if v < threshold { 0u8 } else { 255u8 }])
+        });
+        let upscaled = image::imageops::resize(
+            &binary,
+            width * 3,
+            height * 3,
+            image::imageops::FilterType::Lanczos3,
+        );
+        let mut prepared = rqrr::PreparedImage::prepare(upscaled);
+        for grid in prepared.detect_grids() {
+            if let Ok((_meta, text)) = grid.decode() {
+                if !text.is_empty() {
+                    return Ok(text);
+                }
+            }
+        }
+    }
+    Err(QrFromPdfError::NoQrFound)
 }
 
+pub fn crop_bottom_right(
+    raw: Vec<u8>,
+    width: u32,
+    height: u32,
+    channels: usize,
+) -> (Vec<u8>, u32, u32) {
+    assert_eq!(
+        raw.len(),
+        width as usize * height as usize * channels,
+        "raw 长度必须等于 width * height * channels"
+    );
 
+    // 裁剪区域尺寸（右下角的小矩形）
+    // 距离底部 0.1 * height  -> 区域高度
+    let crop_h = ((0.2 * height as f64).round() as u32).clamp(1, height);
+    // 距离右边 0.05 * width  -> 区域宽度
+    let crop_w = ((0.3 * width as f64).round() as u32).clamp(1, width);
 
+    // 裁剪区域左上角（右下角与原图右下角对齐）
+    let x0 = width - crop_w; // ≈ 0.95 * width  <- 这就是你说的 "right_margin 应该是 0.95*width"
+    let y0 = height - crop_h; // ≈ 0.9  * height
+
+    let row_bytes = width as usize * channels;
+    let mut img = Vec::with_capacity(crop_w as usize * crop_h as usize * channels);
+
+    for y in y0..height {
+        let row_start = y as usize * row_bytes;
+        let start = row_start + x0 as usize * channels;
+        let end = row_start + row_bytes;
+        img.extend_from_slice(&raw[start..end]);
+    }
+
+    (img, crop_w, crop_h)
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn scan() -> Result<(), QrFromPdfError> {
-        let project_no = read_qr_from_pdf_first_page(r"C:\Users\29115\Documents\lims-test-data\aa\S55BW-0i26120716120_0002.pdf", None)?;
-        println!("projectNo: {project_no}");
+        let start = Instant::now();
+        for _i in 0..100 {
+            let text = read_qr_from_pdf_first_page(
+                r"C:\Users\29115\Documents\lims-test-data\batch_rename\未识别到二维码\S55BW-0i26070910100_0012.pdf",
+                None,
+            )?;
+            println!("{}", text)
+        }
+        let duration = start.elapsed();
+        println!("耗时: {} 毫秒", duration.as_millis());
         Ok(())
+    }
+
+    /// 保存第一页内嵌图片的灰度原图和裁切后的图，便于肉眼确认裁切区域。
+    /// 运行：cargo test -p share save_cropped_image -- --nocapture
+    #[test]
+    fn save_cropped_image() {
+        let pdf_path = r"C:\Users\29115\Documents\lims-test-data\batch_rename\未识别到二维码\S55BW-0i26070910100_0012.pdf";
+        let out_dir = r"C:\Users\29115\Documents\lims-test-data\_extracted";
+
+        let pdfium = Pdfium::default();
+        let document = pdfium.load_pdf_from_file(pdf_path, None).unwrap();
+        let page = document.pages().get(0).unwrap();
+
+        std::fs::create_dir_all(out_dir).unwrap();
+
+        for (index, object) in page.objects().iter().enumerate() {
+            let Some(image) = object.as_image_object() else {
+                continue;
+            };
+
+            let luma = image.get_raw_image().unwrap().to_luma8();
+            let (width, height) = luma.dimensions();
+
+            let full_path = format!(r"{out_dir}\page1_obj{index}_full_{width}x{height}.png");
+            luma.save(&full_path).unwrap();
+
+            let (raw, cw, ch) = crop_bottom_right(luma.into_raw(), width, height, 1);
+            let crop = image::GrayImage::from_raw(cw, ch, raw).unwrap();
+            let crop_path = format!(r"{out_dir}\page1_obj{index}_crop_{cw}x{ch}.png");
+            crop.save(&crop_path).unwrap();
+
+            println!("object {index}: full {width}x{height} -> {full_path}");
+            println!("object {index}: crop {cw}x{ch} -> {crop_path}");
+        }
     }
 }

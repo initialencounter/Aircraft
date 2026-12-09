@@ -50,7 +50,8 @@ known-folders = "1.4.2"
 axum = {version= "0.8.9",features = ["multipart"]}
 tower = "0.5.3"
 tower-http = { version = "0.6.11", features= ["cors"]}
-rxing = "0.9.4"
+rqrr = "0.9"
+image = { version = "0.25", default-features = false }
 pdfium-render = { version = "0.9.7", default-features = false, features = [
   "pdfium_7881",
   "image_025",
