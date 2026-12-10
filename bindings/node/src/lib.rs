@@ -156,3 +156,17 @@ pub async fn post_file_from_file_list(files: Vec<String>) -> napi::Result<Vec<St
     .ok_or_else(|| napi::Error::from_reason("[拖放目标] 服务器未就绪，跳过上传".to_string()))?;
   Ok(client.post_file_from_file_list(files).await)
 }
+
+#[napi(js_name = "scanPDFQRCode")]
+pub async fn scan_pdf_qrcode(pdf_path: String) -> napi::Result<String> {
+  match share::batch_rename::read_qr_from_pdf_first_page(&pdf_path, None) {
+    Ok(project_number) => {
+      if project_number.len() >= 17 {
+        Ok(project_number.get(..17).unwrap_or("").to_string())
+      }else {
+        Ok(String::new())
+      }
+    },
+    Err(_) => Ok(String::new())
+  }
+}
