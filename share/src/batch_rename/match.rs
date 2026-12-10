@@ -45,7 +45,21 @@ pub fn get_name(package_type: &str, form_c_name: &str, model: Option<String>) ->
     let model = model.trim();
 
     if model.is_empty() || model == "null" {
-        return form_c_name;
+        if form_c_name.contains("外配") {
+            let index_keyword = js_index_of(&form_c_name, "外配");
+            return format!(
+                "{}",
+                js_substring(&form_c_name, 0, index_keyword - 1)
+            );
+        } else if form_c_name.contains("内置") {
+            let index_keyword = js_index_of(&form_c_name, "内置");
+            return format!(
+                "{}",
+                js_substring(&form_c_name, 0, index_keyword - 1)
+            );
+        } else {
+            return form_c_name;
+        }
     }
 
     match package_type {

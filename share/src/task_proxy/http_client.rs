@@ -568,14 +568,19 @@ impl HttpClient {
     ) -> Result<ProjectInfoWithPrincipal> {
         let (project_id, category, entrust_id, principal_name, _) =
             self.search_project_no(project_no).await?;
-        let category = if category == "magnetic".to_string() { "chemical" } else { &category };
+        let mut category_get = category.as_ref();
+        
+        if (category == "magnetic".to_string() || category == "device".to_string()) && !project_no.starts_with("PEK"){
+            category_get = "chemical";
+        }
+
         let system_id = project_no[0..3].to_lowercase();
         let host = self.host.read().unwrap().clone();
         let response = self
             .client
             .get(format!(
                 "https://{}/rest/{}/inspect/{}/{}",
-                host, system_id, category, project_id
+                host, system_id, category_get, project_id
             ))
             .header("Host", &host)
             .header(
