@@ -86,7 +86,18 @@ pub async fn rename(dir: &str) -> io::Result<()> {
             .unwrap_or("pdf");
         // 目标名称已存在时追加 (1)、(2)…，避免覆盖已有文件
         let target = unique_target_path(&path, &base_name, ext);
-        client.log("INFO",&format!("重命名: {} -> {}.{}, {}", file_name, base_name, ext, target.display())).await;
+        client
+            .log(
+                "INFO",
+                &format!(
+                    "重命名: {} -> {}.{}, {}",
+                    file_name,
+                    base_name,
+                    ext,
+                    target.display()
+                ),
+            )
+            .await;
         fs::rename(&path, &target)?;
         client
             .log(
@@ -129,15 +140,20 @@ pub fn rename_with_info(
     };
 
     let mut package_type = 0;
+
+    if info.item_cname.contains("包装在一起") {
+        package_type = 1;
+    }
+
     if info.item_cname.contains("内置") {
         package_type = 2;
     }
 
-    if info.item_cname.contains("包装在一起") {
-        package_type = 3;
-    }
-
-    let good_name = get_name(&package_type.to_string(), &info.item_cname, info.model.clone());
+    let good_name = get_name(
+        &package_type.to_string(),
+        &info.item_cname,
+        info.model.clone(),
+    );
     // LIMS 返回的委托方名称可能带前导/尾随空格，直接拼接会让文件名以空格开头
     let principal_name = info
         .principal_name
@@ -171,6 +187,7 @@ fn sanitize_file_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use crate::batch_rename::QrFromPdfError;
+    use serde_json;
 
     use super::*;
 
@@ -198,5 +215,21 @@ mod tests {
             .await
             .unwrap();
         Ok(())
+    }
+    #[cfg(test)]
+    #[test]
+    fn test_get_name() {
+        let json_str = r#"
+{
+  "principalName": "  广东力科新能源有限公司",
+  "itemCName": "可充式锂离子电池 C1060A1 7.2V 2450mAh 17.64Wh（与智能门锁 XMZNMSEU2LD包装在一起）",
+  "itemEName": "Rechargeable Li-ion Battery C1060A1 7.2V 2450mAh 17.64Wh（Packed with Smart Lock XMZNMSEU2LD）",
+  "model": "C1060A1",
+  "otherDescribeCAddition": "（注：单块电池的重量约为112g。设备：智能门锁；型号：XMZNMSEU2LD。每台设备与1块电池包装在一起，每包装件内含16台设备。）"
+}
+"#;
+        let info = serde_json::from_str::<ProjectInfoWithPrincipal>(json_str).unwrap();
+        let name = rename_with_info("PEKGZ".to_string(), &info).unwrap();
+        println!("{}", name);
     }
 }

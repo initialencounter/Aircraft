@@ -57,7 +57,6 @@ pub fn get_name(package_type: &str, form_c_name: &str, model: Option<String>) ->
             let pack_c_position = js_regex_search(&form_c_name, r"与(.+)包装在一起");
             let watt_hour_position =
                 js_regex_search(&form_c_name, r"\s?\d+\.?\d+\s?[mMkK]?[Ww][Hh]");
-
             // 设备名称在前面：与xxx电池包装在一起
             if pack_c_position < watt_hour_position {
                 // indexModel[0] 不存在时 JS 为 undefined → substring(0, undefined) === ""
@@ -69,8 +68,12 @@ pub fn get_name(package_type: &str, form_c_name: &str, model: Option<String>) ->
             } else {
                 // 电池名称在前面
                 let sub = js_substring(&form_c_name, pack_c_position + 1, i64::MAX);
-                let replaced = sub.replace("包装在一起", "");
-                format!("{} ({}) ", replaced, model)
+                let replaced = sub
+                    .replace("包装在一起)", "")
+                    .replace("包装在一起 )", "")
+                    .replace("包装在一起）", "")
+                    .replace("包装在一起 ）", "");
+                format!("{} 外配({}) ", replaced, model)
             }
         }
 
@@ -78,7 +81,7 @@ pub fn get_name(package_type: &str, form_c_name: &str, model: Option<String>) ->
         "2" => {
             let index_keyword = js_index_of(&form_c_name, "内置");
             format!(
-                "{} ({})",
+                "{} 内置({})",
                 js_substring(&form_c_name, 0, index_keyword - 1),
                 model
             )
