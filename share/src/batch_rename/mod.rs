@@ -34,28 +34,52 @@ pub fn read_qr_from_pdf_first_page(
 
     // 2. 只取第一页
     let page = document.pages().get(0).map_err(QrFromPdfError::Pdfium)?;
-    for (_index, object) in page.objects().iter().enumerate() {
+
+    // 3. 直接整页渲染后裁右下角解码。渲染会正确应用 image mask/soft mask 和图形变换，
+    //    而直接取内嵌图的原始位图可能带暗斑；实测渲染路径也更快。
+    let (text, _width, _height) = decode_rendered_page(&page)?;
+    Ok(text)
+}
+
+/// 整页渲染后裁出右下角二维码区域并解码。
+fn decode_rendered_page(page: &PdfPage) -> Result<(String, u32, u32), QrFromPdfError> {
+    // 按页面内最大内嵌图的实际 DPI 渲染，避免把 300 DPI 的扫描件降采样到 150 DPI。
+    let dpi = page_image_dpi(page);
+    let target_width = (page.width().value * dpi / 72.0).clamp(1240.0, 4000.0) as i32;
+    let bitmap = page
+        .render_with_config(&PdfRenderConfig::new().set_target_width(target_width))
+        .map_err(QrFromPdfError::Pdfium)?;
+    let rendered = bitmap.as_image().map_err(QrFromPdfError::Pdfium)?;
+    let (x0, y0, width, height) = crop_bounds(rendered.width(), rendered.height());
+    let luma = rendered.crop_imm(x0, y0, width, height).to_luma8();
+    let text = decode_first_page_rqrr(luma.into_raw(), width, height)?;
+    Ok((text, width, height))
+}
+
+/// 页面内最大内嵌图的有效 DPI（pdfium 按图像原始像素与页面尺寸计算）；
+/// 取不到时退回 150 DPI。
+fn page_image_dpi(page: &PdfPage) -> f32 {
+    let mut best_area = 0u32;
+    let mut dpi = 150.0;
+    for object in page.objects().iter() {
         let Some(image) = object.as_image_object() else {
             continue;
         };
-
-        // get_raw_image_data 返回的是 PDF 内的编码数据（如 JPEG 流），不能按像素索引；
-        // 需先解码成像素。裁切区域只占整图约 6%，先裁出右下角再转灰度，
-        // 避免为整张图做 to_luma8；逐像素灰度值与「整图转灰度后再裁」完全一致。
-        let decoded = image.get_raw_image().unwrap();
-        let (x0, y0, width, height) = crop_bounds(decoded.width(), decoded.height());
-        let luma = decoded.crop_imm(x0, y0, width, height).to_luma8();
-        let raw = luma.into_raw();
-        // 把裁好的整张图送进 rqrr 管线（函数内部不再二次裁剪）。
-        let text = decode_first_page_rqrr(raw, width, height)?;
-        println!("{}-{}-{}", text, width, height);
-        if text.is_empty() {
-           return Err(QrFromPdfError::NoQrFound);
+        let (Ok(width), Ok(height)) = (image.width(), image.height()) else {
+            continue;
+        };
+        let area = (width as u32).saturating_mul(height as u32);
+        if area <= best_area {
+            continue;
         }
-        return Ok(text);
+        if let Ok(value) = image.horizontal_dpi() {
+            if value.is_finite() && value > 0.0 {
+                best_area = area;
+                dpi = value;
+            }
+        }
     }
-
-    Err(QrFromPdfError::NoQrFound)
+    dpi
 }
 
 /// 固定阈值扫描的灰度阈值。低对比度扫描件的二维码模块是浅灰色，
