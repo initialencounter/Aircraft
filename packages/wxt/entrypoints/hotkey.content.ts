@@ -385,12 +385,19 @@ async function entrypoint() {
         await sleep(100)
         searchButton.click()
         await sleep(200)
-        const resultRow1Selector = (systemId === 'PEKGZ') ? '#datagrid-row-r10-2-0' : '#datagrid-row-r7-2-0'
-        const resultRow1 = document.querySelector(resultRow1Selector) as HTMLElement
+        const resultRow1Selector =
+          systemId === 'PEKGZ'
+            ? '#datagrid-row-r10-2-0'
+            : '#datagrid-row-r7-2-0'
+        const resultRow1 = document.querySelector(
+          resultRow1Selector
+        ) as HTMLElement
         if (resultRow1) {
           resultRow1.click()
           resultRow1.addEventListener('dblclick', () => {
-            (document.querySelector("#assignSaveBtn") as HTMLAnchorElement)?.click()
+            ;(
+              document.querySelector('#assignSaveBtn') as HTMLAnchorElement
+            )?.click()
           })
         } else {
           logger.log('resultRow1 not found')
@@ -533,8 +540,8 @@ async function entrypoint() {
     )) as HTMLInputElement[]
     inputElements.forEach((inputElement: HTMLInputElement) => {
       if (inputElement) {
-        inputElement.addEventListener('input', (e) => {
-          const text = (e.target as HTMLInputElement).value
+        requestAnimationFrame(() => {
+          const text = inputElement.value
           if (text.trim().length === 0) {
             inputElement.value = ''
           }
