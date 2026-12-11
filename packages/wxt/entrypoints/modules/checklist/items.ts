@@ -16,17 +16,22 @@ export interface ChecklistItem {
 
 export const checklistItems: ChecklistItem[] = [
   // 页面外 / 需要人判断的动作
-  { id: 'entrust', section: '核对', label: '委托单与检测单信息一致' },
-  { id: 'appearance', section: '核对', label: '照片与实物一致（颜色/形状）' },
-  { id: 'unno', section: '核对', label: 'UN 编号正确', field: 'unno' },
+  { id: 'entrust', section: '核对', label: '委托方' },
+  { id: 'appearance', section: '核对', label: '颜色/形状/尺寸' },
+  { id: 'btyCount', section: '核对', label: '电池数量' },
+  { id: 'btyWeight', section: '核对', label: '电池净重' },
+  { id: 'deviceName', section: '核对', label: '设备名称' },
+  { id: 'deviceModel', section: '核对', label: '设备型号' },
+  { id: 'deviceWithBattery', section: '核对', label: '设备电池数量' },
+  { id: 'deviceCount', section: '核对', label: '设备数量' },
 
   // 判定
-  { id: 'type', section: '判定', label: '电池类型与瓦时/锂含量正确' },
-  { id: 'un383', section: '判定', label: 'UN38.3 报告与概要一致' },
-  { id: 'special', section: '判定', label: '特殊规定/包装说明适用' },
-  { id: 'according', section: '判定', label: '依据正确', field: 'according' },
+  { id: 'dropStack', section: '判定', label: '跌落堆码'},
+  { id: 'type', section: '判定', label: '电池类型' },
+  { id: 'conclusion', section: '判定', label: '结论' },
+  { id: 'unno', section: '判定', label: 'UN编号' },
 
   // 收尾
   { id: 'attachment', section: '收尾', label: '附件已上传（资料/电池报告）' },
-  { id: 'conclusions', section: '收尾', label: '结论与注意事项已填写', field: 'conclusions' },
+  { id: 'conclusions', section: '收尾', label: '注意事项已填写'},
 ]

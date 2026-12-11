@@ -12,7 +12,12 @@ import { getQmsg } from '../share/qmsg'
 import '../assets/message.min.css'
 import { getCurrentProjectNo } from './modules/utils/helpers'
 import { switchFaviconBySystemId } from './modules/ui/favicon'
-import { insertCalculationText, insertWattCalculationText, updateCalculationText, updateWattCalculationText } from './modules/ui/calculation'
+import {
+  insertCalculationText,
+  insertWattCalculationText,
+  updateCalculationText,
+  updateWattCalculationText,
+} from './modules/ui/calculation'
 import { ConsoleLogger } from './modules/utils/logger'
 
 export default defineContentScript({
@@ -36,7 +41,7 @@ async function entrypoint() {
     enabled: true,
     style: 'color: #f0883e; font-weight: 700;',
     level: 'trace',
-  });
+  })
   logger.log('快捷键脚本运行中...')
   const fromQuery =
     new URLSearchParams(window.location.search).get('from') === 'query'
@@ -71,10 +76,16 @@ async function entrypoint() {
   originalTitle = document.title
 
   // 复制报告编号
-  if (localConfig.enableCopyProjectNoByClick || localConfig.enableCopyProjectNoByCtrlDouble) {
+  if (
+    localConfig.enableCopyProjectNoByClick ||
+    localConfig.enableCopyProjectNoByCtrlDouble
+  ) {
     const projectNoElement = document.getElementById('projectNo')
     if (projectNoElement) {
-      if (projectNoElement.parentElement && localConfig.enableCopyProjectNoByClick) {
+      if (
+        projectNoElement.parentElement &&
+        localConfig.enableCopyProjectNoByClick
+      ) {
         projectNoElement.parentElement.addEventListener('click', () => {
           setProjectNoToClipText()
           Qmsg.success('已复制项目编号', { timeout: 500 })
@@ -138,7 +149,10 @@ async function entrypoint() {
 
   // 监听 Ctrl 键的弹起事件
   document.addEventListener('keyup', function (event) {
-    if (event.key === 'Control' && localConfig.enableCopyProjectNoByCtrlDouble) {
+    if (
+      event.key === 'Control' &&
+      localConfig.enableCopyProjectNoByCtrlDouble
+    ) {
       // 双击 Ctrl 键的检测
       const currentTime = new Date().getTime()
       // 检查两次 Ctrl 按键的时间间隔
@@ -226,44 +240,74 @@ async function entrypoint() {
 
   function watchInput() {
     // 使用事件捕获在文档级别监听,绕过 EasyUI 的事件处理
-    document.addEventListener('input', function (event: Event) {
-      if (!localConfig.enablePreventCloseBeforeSave) return
-      if (!document.hasFocus()) return
-      const target = event.target as HTMLElement
+    document.addEventListener(
+      'input',
+      function (event: Event) {
+        if (!localConfig.enablePreventCloseBeforeSave) return
+        if (!document.hasFocus()) return
+        const target = event.target as HTMLElement
 
-      // 检查目标元素是否在表单内
-      const formId = category === 'chemical' ? 'chemicalInspectForm' : 'batteryInspectForm'
-      const form = document.getElementById(formId)
-      if (!form || !form.contains(target)) return
+        // 检查目标元素是否在表单内
+        const formId =
+          category === 'chemical' ? 'chemicalInspectForm' : 'batteryInspectForm'
+        const form = document.getElementById(formId)
+        if (!form || !form.contains(target)) return
 
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-        if (target.parentElement) {
-          if (localConfig.markColorChangedInput) {
-            if (target instanceof HTMLTextAreaElement) {
-              target.style.background = localConfig.changedInputBackgroundColor ?? '#76EEC6'
-            } else {
-              if (target.className.includes('textbox-text')) {
-                target.style.background = localConfig.changedInputBackgroundColor ?? '#76EEC6'
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement
+        ) {
+          if (target.parentElement) {
+            if (localConfig.markColorChangedInput) {
+              if (target instanceof HTMLTextAreaElement) {
+                target.style.background =
+                  localConfig.changedInputBackgroundColor ?? '#76EEC6'
               } else {
-                target.parentElement.style.background = localConfig.changedInputBackgroundColor ?? '#8A2BE2'
+                if (target.className.includes('textbox-text')) {
+                  target.style.background =
+                    localConfig.changedInputBackgroundColor ?? '#76EEC6'
+                } else {
+                  target.parentElement.style.background =
+                    localConfig.changedInputBackgroundColor ?? '#8A2BE2'
+                }
               }
             }
-          }
-          if (localConfig.showCalculationProcess && ['btyCount', 'otherDescribeCAddition', 'btyNetWeight', 'netWeight'].includes(target.name)) {
-            updateCalculationText(systemId)
-          }
+            if (
+              localConfig.showCalculationProcess &&
+              [
+                'btyCount',
+                'otherDescribeCAddition',
+                'btyNetWeight',
+                'netWeight',
+              ].includes(target.name)
+            ) {
+              updateCalculationText(systemId)
+            }
 
-          const wattHourInputName = systemId === 'PEKGZ' ? ['itemCName', 'inspectionItem3Text1', 'inspectionItem2Text1', 'inspectionItem2Text2'] : ['itemCName', 'inspectionItem1Text1']
-          if (localConfig.showCalculationProcess && wattHourInputName.includes(target.name)) {
-            console.log('updateWattCalculationText(systemId)', target.id)
-            updateWattCalculationText(systemId)
+            const wattHourInputName =
+              systemId === 'PEKGZ'
+                ? [
+                    'itemCName',
+                    'inspectionItem3Text1',
+                    'inspectionItem2Text1',
+                    'inspectionItem2Text2',
+                  ]
+                : ['itemCName', 'inspectionItem1Text1']
+            if (
+              localConfig.showCalculationProcess &&
+              wattHourInputName.includes(target.name)
+            ) {
+              console.log('updateWattCalculationText(systemId)', target.id)
+              updateWattCalculationText(systemId)
+            }
           }
+          changedTarget.push(target)
+          changed = true
+          document.title = `* ${originalTitle}`
         }
-        changedTarget.push(target)
-        changed = true
-        document.title = `* ${originalTitle}`
-      }
-    }, true) // 使用捕获阶段
+      },
+      true
+    ) // 使用捕获阶段
   }
 
   function doSaveAction() {
@@ -271,8 +315,7 @@ async function entrypoint() {
     if (localConfig.markColorChangedInput) {
       changedTarget.forEach((element) => {
         element.style.background = ''
-        if (element.parentElement)
-          element.parentElement.style.background = ''
+        if (element.parentElement) element.parentElement.style.background = ''
       })
     }
     changedTarget = []
@@ -309,7 +352,9 @@ async function entrypoint() {
 
   async function importClassification() {
     logger.log('导入分类脚本运行中...')
-    const importBtn = await waitForElement('#importBtn0') as HTMLButtonElement | null
+    const importBtn = (await waitForElement(
+      '#importBtn0'
+    )) as HTMLButtonElement | null
     if (importBtn) {
       importBtn.addEventListener('click', classification)
     }

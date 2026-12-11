@@ -63,6 +63,11 @@ async function entrypoint() {
         event.preventDefault() // 阻止默认的保存行为
         myCustomSaveFunction()
       }
+
+      if (event.key === 'd' && localConfig.enableImportHotKey) {
+        event.preventDefault() // 阻止默认的保存行为
+        importDocument()
+      }
     })
   }
 
@@ -210,6 +215,15 @@ async function entrypoint() {
           logger.log('resultRow1 not found')
         }
       }
+    }
+  }
+
+  function importDocument() {
+    const button = document.getElementById('importBtn0')
+    if (button) {
+      button.click()
+    } else {
+      logger.log('Button not found')
     }
   }
 

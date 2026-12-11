@@ -349,7 +349,10 @@ async function entrypoint() {
         return
       }
       const ids: string[] = []
-      for (const item of dataToSave) {
+      for (const [index, item] of dataToSave.entries()) {
+        // 服务端按请求到达时间取秒级时间戳：上一个请求返回后再等满 1 秒发送下一个，
+        // 服务端时间戳到下一次请求到达的间隔必然 ≥1 秒，不受网络延迟抖动影响
+        if (index > 0) await sleep(1000)
         const id = await saveFormData(item)
         if (!id) {
           assignRunning = false
@@ -413,7 +416,7 @@ async function entrypoint() {
     const taskIds = await getTaskIds(submitIds)
     if (!taskIds) return
     logger.log('taskIds:', taskIds)
-    await assignTask(taskIds, uid)
+    await assignTask(taskIds.reverse(), uid)
   }
 
   async function ReceiveSubmit(
