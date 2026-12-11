@@ -2,7 +2,6 @@ import { getClipboardText, getLocalConfig, getProjectDatePart, sleep, waitForEle
 import { getQmsg } from '../share/qmsg'
 import '../assets/message.min.css'
 import type { EntrustFormData } from './modules/amount/types'
-import { startListenAmount } from './modules/amount'
 import { getFormData } from './modules/amount'
 import { ConsoleLogger } from './modules/utils/logger'
 
@@ -85,7 +84,6 @@ async function entrypoint() {
   insertReloadButton()
   startFollow()
   if (localConfig.tagNextYear === true || localConfig.clearManufacturer === true) setTagNextYearListener()
-  startListenAmount(localConfig.amount, localConfig.magneticAmount)
   chrome.storage.local.get(
     [
       'assignUser',
