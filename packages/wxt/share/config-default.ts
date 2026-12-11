@@ -58,6 +58,17 @@ export const defaultConfig: Config = {
   "enableCopyProjectName": true,
   "enablePreventCloseBeforeSave": true,
   "markColorChangedInput": false,
+  "forbiddenSpace": true,
+  "forbiddenSpaceIds": [
+    "pcpMeltingPoint",
+    "pcpFlashPoint",
+    "pcpBoilingPoint",
+    "pcpDensity",
+    "pcpPh",
+    "pcpToxic1",
+    "pcpToxic2",
+    "pcpToxic3"
+  ],
   "changedInputBackgroundColor": "#76EEC6",
   "enableSaveHotKey": true,
   "enableImportHotKey": true,

@@ -54,6 +54,9 @@ async function entrypoint() {
   let changedTarget: (HTMLInputElement | HTMLTextAreaElement)[] = []
   await waitForElement('#projectNo', 10000)
   await sleep(300)
+  if (localConfig.forbiddenSpace) {
+    forbiddenSpace(localConfig.forbiddenSpaceIds)
+  }
   const projectNo = getCurrentProjectNo()
   logger.log('当前项目编号:', projectNo)
   // 创建计算过程文本元素
@@ -477,5 +480,21 @@ async function entrypoint() {
       return false
     }
     return true
+  }
+
+  async function forbiddenSpace(forbiddenInputSpaceIds: string[]) {
+    const inputElements = (await Promise.all(
+      forbiddenInputSpaceIds.map((id) => waitForElement('#' + id))
+    )) as HTMLInputElement[]
+    inputElements.forEach((inputElement: HTMLInputElement) => {
+      if (inputElement) {
+        inputElement.addEventListener('input', (e) => {
+          const text = (e.target as HTMLInputElement).value
+          if (text.trim().length === 0) {
+            inputElement.value = ''
+          }
+        })
+      }
+    })
   }
 }

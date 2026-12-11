@@ -6,6 +6,8 @@ interface ModelsWithFactory {
 }
 
 export interface Config {
+  forbiddenSpace: boolean
+  forbiddenSpaceIds: string[]
   consignorBlacklist: string
   manufacturerBlacklist: string
   testlabBlacklist: string
@@ -232,6 +234,21 @@ export const Config: Schema<Config> = Schema.intersect([
       )
       .default(true),
     markColorChangedInput: Schema.boolean().default(false).description('当输入框内容被修改后，改变输入框的背景颜色以提示用户'),
+    forbiddenSpace: Schema.boolean()
+      .description(`自动删除对应输入框ID的空格文本`)
+      .default(true),
+    forbiddenSpaceIds: Schema.array(String)
+      .default([
+        'pcpMeltingPoint',
+        'pcpFlashPoint',
+        'pcpBoilingPoint',
+        'pcpDensity',
+        'pcpPh',
+        'pcpToxic1',
+        'pcpToxic2',
+        'pcpToxic3',
+      ])
+      .description('要删除空格文本的输入框ID'),
     changedInputBackgroundColor: Schema.string()
       .description(
         `更改已修改输入框的背景颜色`
