@@ -1,5 +1,15 @@
 # 更新日志
 
+## [v3.7.21] - 2026-12-12
+
+### 新增
+
+- 初验增加批量保存提交分配([792effc](https://github.com/initialencounter/Aircraft/commit/792effc))
+- 化学品理化栏禁止输入空格([5120169](https://github.com/initialencounter/Aircraft/commit/5120169))
+
+### 修复
+
+- 概要导入编号时保存太快，或网络延迟导致无法导入委托方信息([1509b82](https://github.com/initialencounter/Aircraft/commit/1509b82))
 
 
 ## [v3.7.14] - 2026-11-13
