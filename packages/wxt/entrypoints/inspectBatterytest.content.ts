@@ -74,6 +74,10 @@ async function entrypoint() {
   function myCustomSaveFunction() {
     const button = document.getElementById('saveBtn0')
     if (button) {
+      if (button.classList.contains('l-btn-disabled')) {
+        Qmsg.error('保存失败，操作太快了')
+        return
+      }
       button.click()
       Qmsg.success('保存成功', { timeout: 500 })
     } else {

@@ -82,6 +82,19 @@ export default defineUnlistedScript(() => {
 
   let __last_intercepted_batterytest_query_response: QuerySummaryInfoResponse | null = null;
 
+  function setSaveBtnDisabled(disabled: boolean) {
+    const saveBtn0 = document.getElementById('saveBtn0') as HTMLElement | null
+    if (!saveBtn0) return
+    saveBtn0.classList.toggle('l-btn-disabled', disabled)
+    saveBtn0.style.pointerEvents = disabled ? 'none' : ''
+    saveBtn0.style.opacity = disabled ? '0.5' : ''
+    const saveBtn = document.getElementById('saveBtn') as HTMLElement | null
+    if (!saveBtn) return
+    saveBtn.classList.toggle('l-btn-disabled', disabled)
+    saveBtn.style.pointerEvents = disabled ? 'none' : ''
+    saveBtn.style.opacity = disabled ? '0.5' : ''
+  }
+
   async function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms))
   }
@@ -187,25 +200,30 @@ export default defineUnlistedScript(() => {
     const confirmImportButton = document.getElementById("assignSaveBtn")
     if (!confirmImportButton) return
     confirmImportButton.addEventListener('click', async () => {
+      setSaveBtnDisabled(true)
       await sleep(300)
-      const datagrid = $("#inspectDatagrid")
-      // @ts-ignore
-      const selectedId = datagrid.datagrid('getSelected').id
-      const data = __last_intercepted_batterytest_query_response
-      if (!data || !data.rows || data.rows.length === 0) {
-        return
-      }
-      const selectedData = data.rows.find(row => row.id === selectedId)
-      if (!selectedData) {
-        return
-      }
-      const consignorInfo = selectedData.consignorInfo || ''
-      const consignor = selectedData.consignor || ''
-      $('#consignorInfo').val(consignorInfo)
-      $('#consignor').val(consignor)
+      let fillInterval = setInterval(() => {
+        const datagrid = $('#inspectDatagrid')
+        // @ts-ignore
+        const selectedId = datagrid.datagrid('getSelected').id
+        const data = __last_intercepted_batterytest_query_response
+        if (!data || !data.rows || data.rows.length === 0) {
+          return
+        }
+        const selectedData = data.rows.find((row) => row.id === selectedId)
+        if (!selectedData) {
+          return
+        }
+        const consignorInfo = selectedData.consignorInfo || ''
+        const consignor = selectedData.consignor || ''
+        $('#consignorInfo').val(consignorInfo)
+        $('#consignor').val(consignor)
+        setSaveBtnDisabled(false)
+        clearInterval(fillInterval)
+      }, 17)
     })
     clearInterval(listenerAddedInterval)
   }
   // @ts-ignore
-  listenerAddedInterval = setInterval(importConsignorInfo, 500)
+  listenerAddedInterval = setInterval(importConsignorInfo, 17)
 })
