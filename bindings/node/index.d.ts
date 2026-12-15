@@ -231,6 +231,29 @@ export interface ProjectInfoWithPrincipal {
   otherDescribeCAddition: string
 }
 
+export interface ProjectModel {
+  appraiserName: string
+  assigneeName: string
+  auditorName?: string
+  conclusions: number
+  displayStatus: string
+  id: string
+  itemCName: string
+  itemEName: string
+  mnotes: string
+  nextYear: boolean
+  principalName: string
+  projectId: string
+  projectNo: string
+  repeat: boolean
+  reportNo?: string
+  reportType: number
+  submitDate: string
+  surveyorNames?: string
+  systemId: string
+  tnotes?: string
+}
+
 export interface ProjectRow {
   itemCName: string
   itemEName: string
@@ -245,6 +268,11 @@ export interface ProjectRow {
 export interface ProjectSalesRow {
   itemCName: string
   projectNo: string
+}
+
+export interface QueryResponse {
+  total: number
+  rows: Array<ProjectModel>
 }
 
 export interface QueryResult {

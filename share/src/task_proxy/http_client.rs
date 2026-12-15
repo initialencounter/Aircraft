@@ -1,7 +1,7 @@
 use aircraft_types::{
     logger::LogMessage,
     others::{CaptchaResponse, QueryResult, QuerySalesResult},
-    project::{ProjectInfo, ProjectInfoWithPrincipal},
+    project::{ProjectInfo, ProjectInfoWithPrincipal, ProjectModel, QueryResponse},
 };
 use base64::engine::general_purpose;
 use base64::Engine;
@@ -569,8 +569,10 @@ impl HttpClient {
         let (project_id, category, entrust_id, principal_name, _) =
             self.search_project_no(project_no).await?;
         let mut category_get = category.as_ref();
-        
-        if (category == "magnetic".to_string() || category == "device".to_string()) && !project_no.starts_with("PEK"){
+
+        if (category == "magnetic".to_string() || category == "device".to_string())
+            && !project_no.starts_with("PEK")
+        {
             category_get = "chemical";
         }
 
@@ -613,6 +615,43 @@ impl HttpClient {
                 self.log("ERROR", &format!("解析JSON失败: {}", e)).await;
                 Err(Box::new(e))
             }
+        }
+    }
+
+    pub async fn get_rest_project(&self, project_no: &str) -> Result<Vec<ProjectModel>> {
+        let (start_date, end_date) =
+            parse_date(project_no).unwrap_or(("".to_string(), "".to_string()));
+        let system_id = project_no[0..3].to_lowercase();
+        let query_string = format!(
+            "systemId={}&category=&reportType=&appraiserName=&itemName=&principal=&startDate={}&endDate={}&projectNo={}&page=1&rows=10",
+            system_id, start_date, end_date, project_no
+        );
+
+        let host = self.host.read().unwrap().clone();
+        let response = self
+            .client
+            .get(format!("https://{}/rest/project?{}", &host, query_string))
+            .header("Host", &host)
+            .header("Referer", format!("https://{}/project/main", &host))
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header("User-Agent", USER_AGENT)
+            .header(header::ACCEPT, "application/json")
+            .send()
+            .await?;
+
+        let status = response.status();
+        if status.is_success() {
+            match response.json::<QueryResponse>().await {
+                Ok(query_response) => {
+                    return Ok(query_response.rows);
+                }
+                Err(e) => {
+                    return Err(format!("解析查询结果失败: {e}").into());
+                }
+            }
+        } else {
+            let error_text = response.text().await?;
+            Err(format!("解析查询结果失败: {error_text}").into())
         }
     }
 }

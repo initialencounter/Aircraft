@@ -5,11 +5,12 @@ use std::sync::{Arc, Mutex};
 use crate::hotkey_handler::copy2::copy2_callback;
 use crate::hotkey_handler::project_doc::project_doc_callback;
 use crate::task_proxy::http_client::HttpClient;
-use crate::{config::ConfigManager, hotkey_handler::copy::copy_file_to_here};
+use crate::{build_upload_excel::build_excel, config::ConfigManager, hotkey_handler::copy::copy_file_to_here};
 use aircraft_types::config::HotkeyConfig;
 use aircraft_types::logger::LogMessage;
 use chrono::Local;
 use flextrek::{listen, listen_path, listen_selected_files, HotkeyHandle};
+use crate::utils::popup_message;
 
 pub struct HotkeyManager {
     is_running: AtomicBool,
@@ -19,6 +20,7 @@ pub struct HotkeyManager {
     pub search_handle: Mutex<Option<HotkeyHandle>>,
     pub copy_handle2: Mutex<Option<HotkeyHandle>>,
     pub project_doc_handle: Mutex<Option<HotkeyHandle>>,
+    pub build_excel_handle: Mutex<Option<HotkeyHandle>>,
     pub config: Mutex<HotkeyConfig>,
     custom_hotkey_handle: Mutex<Option<Vec<HotkeyHandle>>>,
     log_tx: Sender<LogMessage>,
@@ -35,6 +37,7 @@ impl HotkeyManager {
             search_handle: Mutex::new(None),
             copy_handle2: Mutex::new(None),
             project_doc_handle: Mutex::new(None),
+            build_excel_handle: Mutex::new(None),
             custom_hotkey_handle: Mutex::new(None),
             log_tx,
         }
@@ -102,6 +105,27 @@ impl HotkeyManager {
                 }
             }));
 
+        // 注册构建批量上传EXCEL热键 (CTRL+SHIFT+R)
+        let build_excel_log_tx = log_tx.clone();
+        *self.build_excel_handle.lock().unwrap() =
+            Some(listen_path("CTRL+SHIFT+R".to_string(), move |folder| {
+                let log_tx = build_excel_log_tx.clone();
+                async move {
+                    let dir = folder.to_string_lossy().to_string();
+                    if !popup_message("警告", &format!("确定从此目录构建批量上传EXCEL吗?{dir}")) {
+                        return;
+                    }
+                    if let Err(e) = build_excel(&dir).await {
+                        let current_time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+                        let _ = log_tx.send(LogMessage {
+                            time_stamp: current_time,
+                            level: "ERROR".to_string(),
+                            message: format!("构建批量上传EXCEL失败: {}", e),
+                        });
+                    }
+                }
+            }));
+
         // 注册文件复制热键
         if config.copy_enable {
             *self.copy_handle.lock().unwrap() =
@@ -156,6 +180,11 @@ impl HotkeyManager {
 
         // 注销生成项目文档热键
         if let Some(handle) = self.project_doc_handle.lock().unwrap().take() {
+            handle.unregister();
+        }
+
+        // 注销构建批量上传EXCEL热键
+        if let Some(handle) = self.build_excel_handle.lock().unwrap().take() {
             handle.unregister();
         }
 

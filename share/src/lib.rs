@@ -6,3 +6,4 @@ pub mod manager;
 pub mod task_proxy;
 pub mod batch_rename;
 pub mod utils;
+pub mod build_upload_excel;
