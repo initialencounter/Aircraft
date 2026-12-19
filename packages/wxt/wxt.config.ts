@@ -31,6 +31,7 @@ export default defineConfig({
           'loading.gif',
           'easyui-interceptor.js',
           'xhr-interceptor.js',
+          'xhr-interceptor-o.js',
           'jquery-interceptor.js',
 
           // ONNX 模型相关文件

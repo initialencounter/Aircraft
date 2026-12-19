@@ -18,6 +18,7 @@ export const defaultConfig: Config = {
   "tagNextYear": false,
   "clearManufacturer": false,
   "openInNewTab": false,
+  "getOriginalFilesNums": false,
   "onekeyRollback": true,
   "freshHotkey": true,
   "autoRefreshDuration": 10000,

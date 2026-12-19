@@ -6,6 +6,7 @@ interface ModelsWithFactory {
 }
 
 export interface Config {
+  getOriginalFilesNums: boolean
   forbiddenSpace: boolean
   forbiddenSpaceIds: string[]
   consignorBlacklist: string
@@ -142,6 +143,7 @@ export const Config: Schema<Config> = Schema.intersect([
   Schema.object({
 
     openInNewTab: Schema.boolean().description('在新标签页打开网页').default(false),
+    getOriginalFilesNums: Schema.boolean().description('显示原始资料上传数量').default(false),
     onekeyRollback: Schema.boolean().description('一键回退').default(true),
     freshHotkey: Schema.boolean()
       .description('刷新快捷键(ctrl+d)')

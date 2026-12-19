@@ -28,14 +28,16 @@ async function entrypoint() {
     showTimestamp: true,
     enabled: true,
     level: 'trace',
-  });
+  })
   const Qmsg = getQmsg()
   let hiddenTimeInspectList: number | null = null
 
   // 缓存日期计算结果，避免重复计算
   const currentDate = new Date()
   const endDate = currentDate.toISOString().split('T')[0]
-  const startDate = new Date(currentDate.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+  const startDate = new Date(currentDate.getTime() - 30 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .split('T')[0]
 
   chrome.storage.local.get(
     [
@@ -44,17 +46,22 @@ async function entrypoint() {
       'nextYearBgColor',
       'freshHotkey',
       'autoRefreshDuration',
+      'getOriginalFilesNums',
     ],
     async function (result: {
-      onekeyRollback: boolean,
-      nextYearColor: string,
-      nextYearBgColor: string,
-      freshHotkey: boolean,
+      onekeyRollback: boolean
+      nextYearColor: string
+      nextYearBgColor: string
+      freshHotkey: boolean
       autoRefreshDuration: number,
+      getOriginalFilesNums: boolean,
     }) {
       if (!(result.freshHotkey === false)) {
         await listenFreshHotkeyInspectList()
         listenVisibilityChangeInspectList(result?.autoRefreshDuration ?? 10000)
+      }
+      if (result.getOriginalFilesNums) {
+        injectXHRInterceptor()
       }
       setupColorChangeObserver(
         result.nextYearColor ?? '',
@@ -71,6 +78,30 @@ async function entrypoint() {
   )
 
   // function
+
+  function injectXHRInterceptor() {
+    // 检查是否已经注入过
+    if ((window as any).__xhr_intercepted_o) {
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = chrome.runtime.getURL('xhr-interceptor-o.js');
+    script.onload = () => {
+      (window as any).__xhr_intercepted_o = true;
+      script.remove();
+    };
+    script.onerror = (e) => {
+      logger.error('[XHR Hook] Failed to load interceptor script:', e);
+    };
+
+    try {
+      const target = document.head || document.documentElement || document;
+      target.appendChild(script);
+    } catch (e) {
+      logger.error('[XHR Hook] Failed to inject script:', e);
+    }
+  }
 
   async function rollback(taskId: string): Promise<boolean> {
     const body = {
@@ -156,10 +187,11 @@ async function entrypoint() {
       return ''
     }
     const data = await response.json()
-    const matchedRow = data['rows'].find((row: Task) => row['projectId'] === projectId)
+    const matchedRow = data['rows'].find(
+      (row: Task) => row['projectId'] === projectId
+    )
     return matchedRow?.id || ''
   }
-
 
   function insertRollbackButton() {
     const targets = document.getElementById('datagrid-row-r1-2-0')
@@ -194,7 +226,10 @@ async function entrypoint() {
   }
 
   // 使用setInterval轮询DOM来优化性能
-  function setupColorChangeObserver(nextYearColor: string, nextYearBgColor: string) {
+  function setupColorChangeObserver(
+    nextYearColor: string,
+    nextYearBgColor: string
+  ) {
     // 使用requestAnimationFrame来节流DOM操作
     let isProcessing = false
 
