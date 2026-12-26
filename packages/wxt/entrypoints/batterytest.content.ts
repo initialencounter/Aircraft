@@ -1,3 +1,4 @@
+import { waitForElement } from "../share/utils";
 
 export default defineContentScript({
   runAt: 'document_end',
@@ -9,6 +10,13 @@ export default defineContentScript({
 })
 
 async function entrypoint() {
+  chrome.runtime.onMessage.addListener(async (request) => {
+    if (request.action !== 'clickBatteryTestToolbarButton') return
+    const button = await waitForElement(
+      '#toolbar > p > a:nth-child(2)'
+    ) as HTMLElement | null
+    button?.click()
+  })
   const projectId = new URLSearchParams(window.location.search).get("projectId")
   if (!projectId) return
 

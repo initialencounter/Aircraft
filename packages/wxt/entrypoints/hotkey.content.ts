@@ -20,6 +20,8 @@ import {
 } from './modules/ui/calculation'
 import { ConsoleLogger } from './modules/utils/logger'
 
+import {openSummary} from './summary/newSummary'
+
 export default defineContentScript({
   runAt: 'document_end',
   matches: [
@@ -43,6 +45,7 @@ async function entrypoint() {
     level: 'trace',
   })
   logger.log('快捷键脚本运行中...')
+  openSummary()
   const fromQuery =
     new URLSearchParams(window.location.search).get('from') === 'query'
   let changed = false

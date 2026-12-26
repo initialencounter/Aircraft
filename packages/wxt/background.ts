@@ -695,8 +695,17 @@ async function entrypoint() {
     console.timeEnd('warmUp')
   }
 
-  chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     try {
+      if (request.action === 'clickBatteryTestToolbarButton') {
+        const tabId = sender.tab?.id
+        if (tabId !== undefined) {
+          chrome.tabs.sendMessage(tabId, { action: 'clickBatteryTestToolbarButton' })
+        }
+        sendResponse('ok')
+        return false
+      }
+
       if (request.action === 'getAttachmentInfo') {
         (async () => {
           let attachmentInfo: AttachmentInfo;
