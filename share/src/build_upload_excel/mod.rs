@@ -1,6 +1,6 @@
 use std::{fs, io, path::Path, sync::atomic::Ordering, time::Duration};
 
-use crate::task_proxy::{get_http_client, LOGIN_STATUS};
+use crate::{batch_rename::read_qr_from_pdf_first_page, task_proxy::{LOGIN_STATUS, get_http_client}};
 use aircraft_types::project::ProjectModel;
 use lazy_static::lazy_static;
 use regex::Regex;
@@ -36,7 +36,7 @@ pub fn write_upload_excel(
         "跌落试验报告",
         "有效截止日期",
     ];
-    let widths = [20.69, 24.04, 41.65, 27.88, 26.6, 25.32];
+    let widths = [80.00, 30.00, 35.00, 27.88, 26.6, 25.32];
     for (col, (header, width)) in headers.iter().zip(widths).enumerate() {
         let col = col as u16;
         worksheet.write_string_with_format(0, col, *header, &header_format)?;
@@ -67,12 +67,12 @@ pub async fn get_reset_project_and_rename_file(dir: &str) -> io::Result<Vec<Proj
     // 查询项目信息依赖登录态，未登录时直接退出，等登录成功后再触发扫描
     if !LOGIN_STATUS.load(Ordering::Relaxed) {
         client
-            .log("INFO", "[批量重命名] 未登录，跳过本次扫描")
+            .log("INFO", "[构建批量上传EXCEL] 未登录，跳过本次扫描")
             .await;
         return Ok(upload_list);
     }
     client
-        .log("INFO", &format!("[批量重命名] 开始扫描目录: {dir}"))
+        .log("INFO", &format!("[构建批量上传EXCEL] 开始扫描目录: {dir}"))
         .await;
 
     for entry in fs::read_dir(dir)? {
@@ -85,17 +85,20 @@ pub async fn get_reset_project_and_rename_file(dir: &str) -> io::Result<Vec<Proj
         if !file_name.ends_with(".pdf") {
             continue;
         }
-        let project_no = if let Some(match_result) = PROJECT_NO_REGEX.find(&file_name) {
-            match_result.as_str().to_string()
-        } else {
-            client
-                .log(
-                    "ERROR",
-                    &format!("[构建批量上传EXCEL] 文件: {file_name} 未匹配到项目编号"),
-                )
-                .await;
-            continue;
+        let qr_text = match read_qr_from_pdf_first_page(&path, None) {
+            Ok(text) => text,
+            Err(e) => {
+                client
+                    .log(
+                        "ERROR",
+                        &format!("[构建批量上传EXCEL] {file_name} 读取二维码失败: {e}"),
+                    )
+                    .await;
+                continue;
+            }
         };
+        // 二维码文本可能短于 17 字节或第 17 字节不在字符边界上，不能直接切片
+        let project_no = qr_text.get(..17).unwrap_or(&qr_text).to_string();
 
         let rest_project: Vec<ProjectModel> = match client.get_rest_project(&project_no).await {
             Ok(data) => data,
