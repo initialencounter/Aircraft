@@ -6,6 +6,8 @@ interface ModelsWithFactory {
 }
 
 export interface Config {
+  autoClickUpload: boolean
+  previewAttachment: boolean
   getOriginalFilesNums: boolean
   forbiddenSpace: boolean
   forbiddenSpaceIds: string[]
@@ -139,6 +141,11 @@ export const Config: Schema<Config> = Schema.intersect([
       enableSetEntrust: Schema.const(false),
     }),
   ]),
+  // 项目资料 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+  Schema.object({
+    autoClickUpload: Schema.boolean().description('如果未上传资料，则自动点击上传').default(true),
+    previewAttachment: Schema.boolean().description('自动预览上传的资料').default(true),
+  }).description('项目资料'),,
   // 样品检验 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
   Schema.object({
 
