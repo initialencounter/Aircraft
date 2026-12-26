@@ -145,7 +145,7 @@ export const Config: Schema<Config> = Schema.intersect([
   Schema.object({
     autoClickUpload: Schema.boolean().description('如果未上传资料，则自动点击上传').default(true),
     previewAttachment: Schema.boolean().description('自动预览上传的资料').default(true),
-  }).description('项目资料'),,
+  }).description('项目资料'),
   // 样品检验 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
   Schema.object({
 
