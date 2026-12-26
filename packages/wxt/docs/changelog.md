@@ -1,5 +1,13 @@
 # 更新日志
 
+## [v3.7.23] - 2026-12-26
+
+### 新增
+
+- 附件数量为0时，自动打开上传附件页面。([c0467ba](https://github.com/initialencounter/Aircraft/commit/c0467ba))
+- 原始资料上传数量显示功能([d4beb6f](https://github.com/initialencounter/Aircraft/commit/d4beb6f))
+- 添加自动预览附件开关配置([c0467ba](https://github.com/initialencounter/Aircraft/commit/c0467ba))
+
 ## [v3.7.21] - 2026-12-12
 
 ### 新增
@@ -269,7 +277,7 @@
 
 - 优化概要项目编号错误提示([d891f0a](https://github.com/initialencounter/Aircraft/commit/d891f0a9150a88c65eed0297a288273e0b402d11))
 
-- 优化CAO标签边框颜色([1278898])(https://github.com/initialencounter/Aircraft/commit/1278898ade55dfd03aaeadd0209fdffdbc644e6e)
+- 优化CAO标签边框颜色([1278898](https://github.com/initialencounter/Aircraft/commit/1278898ade55dfd03aaeadd0209fdffdbc644e6e))
 
 ## [v3.0.15] - 2025-12-12
 
