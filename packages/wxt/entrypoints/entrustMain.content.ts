@@ -199,6 +199,8 @@ async function entrypoint() {
     if (importButtonClicked === false) return
     const manufacturerCName = document.getElementById("manufacturersCName") as HTMLInputElement
     if (manufacturerCName) manufacturerCName.value = ""
+    const manufacturerEName = document.getElementById("manufacturersEName") as HTMLInputElement
+    if (manufacturerEName) manufacturerEName.value = ""
   }
 
   async function insertSaveAndAssignButton(uid: string) {

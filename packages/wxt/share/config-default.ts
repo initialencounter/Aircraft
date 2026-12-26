@@ -17,6 +17,8 @@ export const defaultConfig: Config = {
   "moonPay": true,
   "tagNextYear": false,
   "clearManufacturer": false,
+  "autoClickUpload": true,
+  "previewAttachment": true,
   "openInNewTab": false,
   "getOriginalFilesNums": false,
   "onekeyRollback": true,
