@@ -3,7 +3,10 @@ import { ConsoleLogger } from './modules/utils/logger'
 
 export default defineContentScript({
   runAt: 'document_end',
-  matches: ['https://*/document/project/*'],
+  matches: [
+    'https://*/document/project/*',
+    'https://*/document/entrust/originalfile/*',
+  ],
   allFrames: true,
   async main() {
     await entrypoint()
