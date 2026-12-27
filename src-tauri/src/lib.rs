@@ -44,6 +44,7 @@ pub async fn run() {
             cmd::minimize_window,
             cmd::maximize_window,
             cmd::unmaximize_window,
+            cmd::is_maximized_window,
             cmd::hide_window,
             cmd::get_server_port,
         ])

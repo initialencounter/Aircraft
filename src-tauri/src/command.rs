@@ -80,6 +80,12 @@ pub fn maximize_window(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
+pub fn is_maximized_window(app: tauri::AppHandle) -> bool {
+    let window = app.get_webview_window("main").unwrap();
+    window.is_maximized().unwrap_or(false)
+}
+
+#[tauri::command]
 pub fn unmaximize_window(app: tauri::AppHandle) {
     let window = app.get_webview_window("main").unwrap();
     window.unmaximize().unwrap();

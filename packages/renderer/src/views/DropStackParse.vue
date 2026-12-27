@@ -524,10 +524,4 @@ function reset() {
 :deep(.mismatch-row td) {
   background-color: rgba(245, 108, 108, 0.12) !important;
 }
-
-@media (max-width: 800px) {
-  .dropzones {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

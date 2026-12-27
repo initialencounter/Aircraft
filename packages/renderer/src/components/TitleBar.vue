@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { Moon, Sunny } from '@element-plus/icons-vue'
 import { ipcManager } from '../utils/ipcManager.ts'
 import { theme, toggleTheme } from '../utils/theme.ts'
@@ -9,20 +9,48 @@ defineProps<{
 }>()
 
 const isMaximized = ref(false)
+let resizeTimer: ReturnType<typeof setTimeout> | null = null
+
+async function syncMaximizedState() {
+  try {
+    isMaximized.value = !!(await ipcManager.invoke('is_maximized_window'))
+  } catch {
+    // 查询失败时保持当前状态
+  }
+}
 
 const minimizeWindow = () => {
   ipcManager.invoke('minimize_window')
 }
 
-const toggleMaximize = () => {
-  if (isMaximized.value) {
-    ipcManager.invoke('unmaximize_window')
-    isMaximized.value = false
+const toggleMaximize = async () => {
+  // 以窗口实际状态为准，避免通过 Win+方向键等系统操作后状态不同步
+  const maximized = !!(await ipcManager.invoke('is_maximized_window'))
+  if (maximized) {
+    await ipcManager.invoke('unmaximize_window')
   } else {
-    ipcManager.invoke('maximize_window')
-    isMaximized.value = true
+    await ipcManager.invoke('maximize_window')
   }
+  await syncMaximizedState()
 }
+
+function handleWindowResize() {
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    resizeTimer = null
+    syncMaximizedState()
+  }, 100)
+}
+
+onMounted(() => {
+  syncMaximizedState()
+  window.addEventListener('resize', handleWindowResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleWindowResize)
+  if (resizeTimer) clearTimeout(resizeTimer)
+})
 
 const hideWindow = () => {
   ipcManager.invoke('hide_window')

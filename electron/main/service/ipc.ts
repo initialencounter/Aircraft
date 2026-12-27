@@ -62,6 +62,10 @@ class Ipc extends Service {
       this.ctx.emit('write-log', 'INFO', 'unmaximize window')
     })
 
+    ipcMain.handle('is_maximized_window', () => {
+      return this.ctx.win.win?.isMaximized() ?? false
+    })
+
     ipcMain.handle('hide_window', () => {
       this.ctx.win.win?.hide()
       this.ctx.emit('write-log', 'INFO', 'hide window')
