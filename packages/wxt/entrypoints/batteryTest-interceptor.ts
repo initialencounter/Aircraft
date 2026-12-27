@@ -6,10 +6,8 @@ export default defineUnlistedScript(() => {
   window.addEventListener('message', (event: MessageEvent)=>{
     if (event.source !== window || event.data?.type !== 'BATTERYTEST_NEW_TEST') return
     console.log('BATTERYTEST_NEW_TEST')
-    // @ts-ignore
-    const projectId = new URLSearchParams(window.location.search).get('projectId')
-    if (projectId)
-      window.open(`/inspect/batterytest?id=&projectId=${projectId}&from=inspect&color=&shape=`)
+    const newTestButton = document.querySelector("#toolbar > p > a:nth-child(1)") as HTMLAnchorElement
+    newTestButton?.click()
   })
 
   // 等待 EasyUI 和 #batteryTestGrid 初始化完成
