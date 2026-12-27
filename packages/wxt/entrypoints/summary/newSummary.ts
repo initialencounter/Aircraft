@@ -1,4 +1,4 @@
-import { sleep, waitForElement } from '../../share/utils'
+import { waitForElement } from '../../share/utils'
 
 export async function openSummary() {
   const summaryPanel = (await waitForElement(

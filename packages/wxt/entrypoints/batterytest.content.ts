@@ -10,12 +10,28 @@ export default defineContentScript({
 })
 
 async function entrypoint() {
+  injectBatteryTestInterceptor()
+  // 首次打开, 不需要点刷新
+  const reloaded = waitForGridReload()
+  const args = await reloaded
+  console.log('[BatteryTest] 刷新结果:', args)
+  if (args?.[0]?.total === 0){
+    window.postMessage({ type: 'BATTERYTEST_NEW_TEST'}, '*')
+  }
+
   chrome.runtime.onMessage.addListener(async (request) => {
     if (request.action !== 'clickBatteryTestToolbarButton') return
     const button = await waitForElement(
       '#toolbar > p > a:nth-child(2)'
     ) as HTMLElement | null
-    button?.click()
+    if (!button) return
+    const reloaded = waitForGridReload() // 先挂监听再点击，避免竞态
+    button.click()
+    const args = await reloaded
+    console.log('[BatteryTest] 刷新结果:', args)
+    if (args?.[0]?.total === 0){
+      window.postMessage({ type: 'BATTERYTEST_NEW_TEST'}, '*')
+    }
   })
   const projectId = new URLSearchParams(window.location.search).get("projectId")
   if (!projectId) return
@@ -48,5 +64,42 @@ async function entrypoint() {
     insertOpenSummaryButton()
   }, 200)
 
+}
+
+function injectBatteryTestInterceptor() {
+  if ((window as any).__battery_test_intercepted) return
+
+  const script = document.createElement('script')
+  script.src = chrome.runtime.getURL('batteryTest-interceptor.js')
+  script.onload = () => {
+    ;(window as any).__battery_test_intercepted = true
+    script.remove()
+  }
+  script.onerror = (e) => {
+    console.error('[BatteryTest Hook] Failed to load interceptor script:', e)
+  }
+
+  try {
+    const target = document.head || document.documentElement || document
+    target.appendChild(script)
+  } catch (e) {
+    console.error('[BatteryTest Hook] Failed to inject script:', e)
+  }
+}
+
+function waitForGridReload(timeout = 10000) {
+  return new Promise<Array<{total: number}>>((resolve) => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.data?.type !== 'BATTERYTEST_GRID_LOADED') return
+      window.removeEventListener('message', onMessage)
+      clearTimeout(timer)
+      resolve(event.data.args)
+    }
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', onMessage)
+      resolve([{total: 0}])
+    }, timeout)
+    window.addEventListener('message', onMessage)
+  })
 }
 

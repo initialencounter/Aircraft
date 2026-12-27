@@ -33,6 +33,7 @@ export default defineConfig({
           'xhr-interceptor.js',
           'xhr-interceptor-o.js',
           'jquery-interceptor.js',
+          'batteryTest-interceptor.js',
 
           // ONNX 模型相关文件
           'segment.onnx',
