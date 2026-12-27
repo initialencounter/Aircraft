@@ -69,6 +69,25 @@ const NUMBER_FIELDS = new Set<DropStackField>([
   'packageWeight',
 ])
 
+export interface StackLoadMethodResult {
+  layers: number
+  loadKgf: number
+  loadN: number
+  matchesReport: boolean | null
+}
+
+export interface StackLoadCheck {
+  reportedLoad: number | null
+  weight: number | null
+  height: number | null
+  byLayer: StackLoadMethodResult | null
+  byHeight: StackLoadMethodResult | null
+}
+
+const STACK_HEIGHT_MM = 3000
+// 允许报告载荷存在四舍五入误差
+const LOAD_TOLERANCE_KGF = 0.5
+
 export interface DropStackTableRow {
   field: DropStackField
   label: string
@@ -112,6 +131,56 @@ function normalizePackageSize(value: string): string {
     .replace(/[×*X]/g, 'x')
     .replace(/\s+/g, '')
     .toLowerCase()
+}
+
+// 高度取“长x宽x高”中的第三个数
+export function getPackageHeight(packageSize: string | null): number | null {
+  if (!packageSize) return null
+  const parts = normalizePackageSize(packageSize).split('x')
+  if (parts.length < 3) return null
+  const height = toNumberOrNull(parts[parts.length - 1])
+  return height !== null && height > 0 ? height : null
+}
+
+function buildLoadResult(
+  layers: number,
+  weight: number,
+  reportedLoad: number | null
+): StackLoadMethodResult {
+  const loadKgf = layers * weight
+  return {
+    layers,
+    loadKgf,
+    loadN: loadKgf * 9.8,
+    matchesReport:
+      reportedLoad === null
+        ? null
+        : Math.abs(loadKgf - reportedLoad) <= LOAD_TOLERANCE_KGF,
+  }
+}
+
+// 参考 Stack.vue：按层数（3000/高度，整除时减 1）和按高度（3000/高度 - 1）两种方式计算载荷
+export function calcStackLoad(
+  stack: DropStackSummary | null
+): StackLoadCheck | null {
+  if (!stack) return null
+  const reportedLoad = toNumberOrNull(stack.loaded)
+  const weight = toNumberOrNull(stack.packageWeight)
+  const height = getPackageHeight(stack.packageSize)
+
+  let byLayer: StackLoadMethodResult | null = null
+  let byHeight: StackLoadMethodResult | null = null
+
+  if (weight !== null && height !== null) {
+    const layerRatio = STACK_HEIGHT_MM / height
+    const layerCount = Number.isInteger(layerRatio)
+      ? layerRatio - 1
+      : Math.floor(layerRatio)
+    byLayer = buildLoadResult(layerCount, weight, reportedLoad)
+    byHeight = buildLoadResult(layerRatio - 1, weight, reportedLoad)
+  }
+
+  return { reportedLoad, weight, height, byLayer, byHeight }
 }
 
 function normalizeValue(

@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import SingleFileDropzone from '../components/SingleFileDropzone.vue'
 import {
   buildDropStackRows,
+  calcStackLoad,
   parseDropStackReport,
   type DropStackSummary,
   type DropStackTableRow,
@@ -32,6 +33,22 @@ const hasAnyComparedValue = computed(() =>
     (row) => row.compare && row.drop !== '—' && row.stack !== '—'
   )
 )
+const loadCheck = computed(() => calcStackLoad(stackSummary.value))
+const loadCheckState = computed<'match' | 'mismatch' | 'unknown'>(() => {
+  const check = loadCheck.value
+  if (!check || !check.byLayer || !check.byHeight) return 'unknown'
+  if (check.reportedLoad === null) return 'unknown'
+  return check.byLayer.matchesReport || check.byHeight.matchesReport
+    ? 'match'
+    : 'mismatch'
+})
+const loadCheckHint = computed(() => {
+  const check = loadCheck.value
+  if (!check) return ''
+  if (!check.byLayer || !check.byHeight) return '缺少毛重或高度，无法计算'
+  if (check.reportedLoad === null) return '报告未提供载荷'
+  return ''
+})
 
 async function parseDrop(file: File) {
   dropSummary.value = null
@@ -97,6 +114,39 @@ function statusText(
   if (value === true) return okText
   if (value === false) return failText
   return '未判断'
+}
+
+function methodTagType(value: boolean | null): TagType {
+  if (value === null) return 'info'
+  return value ? 'success' : 'danger'
+}
+
+function methodStatusText(value: boolean | null): string {
+  if (value === null) return '无法判断'
+  return value ? '一致' : '不一致'
+}
+
+function formatValue(value: number | null): string {
+  return value === null ? '—' : String(value)
+}
+
+function formatNumber(num: number, fixed = 3): string {
+  if (!num) return '0'
+  const result = String(num.toFixed(fixed))
+  // 如果小数点后都是0，则转为整数
+  if (
+    result.endsWith('.0000') ||
+    result.endsWith('.000') ||
+    result.endsWith('.00') ||
+    result.endsWith('.0')
+  ) {
+    return result
+      .replace('.0000', '')
+      .replace('.000', '')
+      .replace('.00', '')
+      .replace('.0', '')
+  }
+  return result
 }
 
 function reset() {
@@ -253,6 +303,67 @@ function reset() {
         </template>
       </el-table-column>
     </el-table>
+
+    <div v-if="loadCheck" class="load-check">
+      <div class="load-check-head">
+        <span class="load-check-title">堆码载荷校验</span>
+        <el-tag
+          v-if="loadCheckState === 'match'"
+          type="success"
+          size="small"
+        >
+          报告载荷一致
+        </el-tag>
+        <el-tag
+          v-else-if="loadCheckState === 'mismatch'"
+          type="danger"
+          size="small"
+        >
+          报告载荷可能有误
+        </el-tag>
+        <el-tag v-else type="info" size="small">
+          {{ loadCheckHint }}
+        </el-tag>
+      </div>
+      <div class="load-check-data">
+        <span>报告载荷: {{ formatValue(loadCheck.reportedLoad) }} kgf</span>
+        <span>毛重: {{ formatValue(loadCheck.weight) }} kg</span>
+        <span>高度: {{ formatValue(loadCheck.height) }} mm</span>
+      </div>
+      <div
+        v-if="loadCheck.byLayer && loadCheck.byHeight"
+        class="load-check-methods"
+      >
+        <div class="load-check-method">
+          <span class="method-name">按层数</span>
+          <span>{{ formatNumber(loadCheck.byLayer.layers, 4) }} 层</span>
+          <span>
+            {{ formatNumber(loadCheck.byLayer.loadKgf, 3) }} kgf /
+            {{ formatNumber(loadCheck.byLayer.loadN, 4) }} N
+          </span>
+          <el-tag
+            :type="methodTagType(loadCheck.byLayer.matchesReport)"
+            size="small"
+          >
+            {{ methodStatusText(loadCheck.byLayer.matchesReport) }}
+          </el-tag>
+        </div>
+        <div class="load-check-method">
+          <span class="method-name">按高度</span>
+          <span>{{ formatNumber(loadCheck.byHeight.layers, 4) }} 层</span>
+          <span>
+            {{ formatNumber(loadCheck.byHeight.loadKgf, 3) }} kgf /
+            {{ formatNumber(loadCheck.byHeight.loadN, 4) }} N
+          </span>
+          <el-tag
+            :type="methodTagType(loadCheck.byHeight.matchesReport)"
+            size="small"
+          >
+            {{ methodStatusText(loadCheck.byHeight.matchesReport) }}
+          </el-tag>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -325,6 +436,54 @@ function reset() {
 
 .compare-table {
   margin-top: 20px;
+}
+
+.load-check {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--color-background-mute);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.load-check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.load-check-title {
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.load-check-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 8px;
+  color: var(--color-text-secondary);
+}
+
+.load-check-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.load-check-method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.method-name {
+  width: 48px;
+  color: var(--color-text-secondary);
 }
 
 :deep(.el-table) {
