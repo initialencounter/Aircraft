@@ -32,8 +32,6 @@ export declare function postFileFromFileList(files: Array<string>): Promise<Arra
 
 export declare function saveConfig(config: Config): void
 
-export declare function scanPDFQRCode(pdfPath: string): Promise<string>
-
 /**
  * 注册全局 Explorer 文件拖拽监听：拖拽开始时把文件路径列表回调给 JS（Electron 主进程）。
  * 回调经 ThreadsafeFunction 投递，可在 flextrek 的阻塞线程池线程上安全调用。
@@ -217,18 +215,14 @@ export interface PdfReadResult {
 }
 
 export interface ProjectInfo {
-  itemCname: string
-  itemEname: string
+  itemCName: string
   model?: string
-  otherDescribeCAddition: string
 }
 
 export interface ProjectInfoWithPrincipal {
   principalName: string
-  itemCname: string
-  itemEname: string
+  itemCName: string
   model?: string
-  otherDescribeCAddition: string
 }
 
 export interface ProjectModel {

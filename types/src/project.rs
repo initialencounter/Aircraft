@@ -60,17 +60,9 @@ pub struct SearchProperty {
 #[serde(rename_all = "camelCase")]
 pub struct ProjectInfo {
     #[serde(rename = "itemCName")]
-    pub item_cname: String,
-    #[serde(rename = "itemEName")]
-    pub item_ename: String,
+    pub item_c_name: String,
     #[serde(alias = "model", alias = "btyKind")]
     pub model: Option<String>,
-    #[serde(
-        alias = "otherDescribeCAddition",
-        alias = "goodsInfoCn",
-        alias = "otherDescCn"
-    )]
-    pub other_describe_c_addition: String,
 }
 
 #[cfg_attr(feature = "napi-support", napi(object))]
@@ -81,17 +73,9 @@ pub struct ProjectInfo {
 pub struct ProjectInfoWithPrincipal {
     pub principal_name: String,
     #[serde(rename = "itemCName")]
-    pub item_cname: String,
-    #[serde(rename = "itemEName")]
-    pub item_ename: String,
+    pub item_c_name: String,
     #[serde(alias = "model", alias = "btyKind")]
     pub model: Option<String>,
-    #[serde(
-        alias = "otherDescribeCAddition",
-        alias = "goodsInfoCn",
-        alias = "otherDescCn"
-    )]
-    pub other_describe_c_addition: String,
 }
 
 #[cfg_attr(feature = "napi-support", napi(object))]

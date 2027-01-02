@@ -328,7 +328,7 @@ impl HttpClient {
     pub async fn search_project_no(
         &self,
         project_no: &str,
-    ) -> Result<(String, String, String, String, i64)> {
+    ) -> Result<(String, String, String, String, i64, String)> {
         let (start_date, end_date) =
             parse_date(project_no).unwrap_or(("".to_string(), "".to_string()));
         let system_id = project_no[0..3].to_lowercase();
@@ -350,6 +350,7 @@ impl HttpClient {
             result.rows[0].entrust_id.clone(),
             result.rows[0].principal_name.clone(),
             result.rows[0].edit_status,
+            result.rows[0].item_c_name.clone(),
         ))
     }
 
@@ -566,14 +567,16 @@ impl HttpClient {
         &self,
         project_no: &str,
     ) -> Result<ProjectInfoWithPrincipal> {
-        let (project_id, category, entrust_id, principal_name, _) =
+        let (project_id, category, entrust_id, principal_name, _, item_c_name) =
             self.search_project_no(project_no).await?;
-        let mut category_get = category.as_ref();
 
-        if (category == "magnetic".to_string() || category == "device".to_string())
-            && !project_no.starts_with("PEK")
+        if category != "battery".to_string() && category != "sodium".to_string()
         {
-            category_get = "chemical";
+            return Ok(ProjectInfoWithPrincipal {
+                principal_name,
+                item_c_name,
+                model: None,
+            });
         }
 
         let system_id = project_no[0..3].to_lowercase();
@@ -582,7 +585,7 @@ impl HttpClient {
             .client
             .get(format!(
                 "https://{}/rest/{}/inspect/{}/{}",
-                host, system_id, category_get, project_id
+                host, system_id, category, project_id
             ))
             .header("Host", &host)
             .header(
@@ -606,10 +609,8 @@ impl HttpClient {
         match response.json::<ProjectInfo>().await {
             Ok(result) => Ok(ProjectInfoWithPrincipal {
                 principal_name,
-                item_cname: result.item_cname,
-                item_ename: result.item_ename,
+                item_c_name: result.item_c_name,
                 model: result.model,
-                other_describe_c_addition: result.other_describe_c_addition,
             }),
             Err(e) => {
                 self.log("ERROR", &format!("解析JSON失败: {}", e)).await;

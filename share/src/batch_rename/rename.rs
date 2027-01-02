@@ -141,17 +141,17 @@ pub fn rename_with_info(
 
     let mut package_type = 0;
 
-    if info.item_cname.contains("包装在一起") {
+    if info.item_c_name.contains("包装在一起") {
         package_type = 1;
     }
 
-    if info.item_cname.contains("内置") {
+    if info.item_c_name.contains("内置") {
         package_type = 2;
     }
 
     let good_name = get_name(
         &package_type.to_string(),
-        &info.item_cname,
+        &info.item_c_name,
         info.model.clone(),
     );
     // LIMS 返回的委托方名称可能带前导/尾随空格，直接拼接会让文件名以空格开头
