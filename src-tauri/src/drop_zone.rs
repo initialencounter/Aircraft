@@ -1,13 +1,13 @@
-use share::manager::drop_target_manager::DropZoneController;
+use share::manager::drop_target_manager::{hit_test_target, DropTarget, DropZoneController};
 use std::sync::Mutex;
 use tauri::{
     AppHandle, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
-/// 小窗尺寸（物理像素）。
-const SMALL: u32 = 160;
-/// 放大后的尺寸（物理像素）。
-const LARGE: u32 = 250;
+/// 小窗尺寸（物理像素，横向提示卡）。
+const SMALL: (u32, u32) = (220, 110);
+/// 放大后的尺寸（物理像素，两框并排）。
+const LARGE: (u32, u32) = (480, 240);
 /// 窗口距屏幕工作区右/下边距（物理像素）。
 const MARGIN: i32 = 40;
 
@@ -56,7 +56,7 @@ impl TauriDropZone {
         // 禁止 WebView2 作为 OLE 放落目标，避免触发 JS drop 事件。
         .drag_and_drop(false)
         .disable_drag_drop_handler()
-        .inner_size(SMALL as f64, SMALL as f64)
+        .inner_size(SMALL.0 as f64, SMALL.1 as f64)
         .build()
         .ok()?;
         *self.window.lock().unwrap() = Some(window.clone());
@@ -87,8 +87,8 @@ impl DropZoneController for TauriDropZone {
             .unwrap_or((0, 0));
         *self.anchor.lock().unwrap() = (ax, ay);
 
-        let pos = PhysicalPosition::new(ax - SMALL as i32, ay - SMALL as i32);
-        let size = PhysicalSize::new(SMALL, SMALL);
+        let pos = PhysicalPosition::new(ax - SMALL.0 as i32, ay - SMALL.1 as i32);
+        let size = PhysicalSize::new(SMALL.0, SMALL.1);
         let _ = window.set_position(pos);
         let _ = window.set_size(size);
         let _ = window.show();
@@ -100,15 +100,20 @@ impl DropZoneController for TauriDropZone {
         w != 0 && cx >= x && cx < x + w as i32 && cy >= y && cy < y + h as i32
     }
 
+    fn hit_target(&self, cx: i32, cy: i32) -> Option<DropTarget> {
+        let rect = *self.rect.lock().unwrap();
+        hit_test_target(rect, cx, cy)
+    }
+
     fn set_enlarged(&self, enlarged: bool, _cx: i32, _cy: i32) {
         let Some(window) = self.window.lock().unwrap().clone() else {
             return;
         };
-        let size = if enlarged { LARGE } else { SMALL };
+        let (w, h) = if enlarged { LARGE } else { SMALL };
         let (ax, ay) = *self.anchor.lock().unwrap();
         // 右下角锚定：窗口右下角顶到锚点，放大向屏幕内侧扩展，光标保持在内。
-        let pos = PhysicalPosition::new(ax - size as i32, ay - size as i32);
-        let size = PhysicalSize::new(size, size);
+        let pos = PhysicalPosition::new(ax - w as i32, ay - h as i32);
+        let size = PhysicalSize::new(w, h);
         let _ = window.set_size(size);
         let _ = window.set_position(pos);
         *self.rect.lock().unwrap() = (pos.x, pos.y, size.width, size.height);

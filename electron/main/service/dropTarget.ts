@@ -11,12 +11,14 @@ declare module 'cordis' {
   }
 }
 
-/// 小窗尺寸（DIP）。
-const SMALL = 160
-/// 放大后的尺寸（DIP）。
-const LARGE = 250
+/// 小窗尺寸（DIP，横向提示卡）。
+const SMALL = { width: 220, height: 110 }
+/// 放大后的尺寸（DIP，两框并排）。
+const LARGE = { width: 480, height: 240 }
 /// 窗口距屏幕工作区右/下边距（DIP）。
 const MARGIN = 40
+
+type DropZoneTarget = 'upload' | 'parse'
 
 /// QQ 式拖放承接：监听资源管理器文件拖拽，右下角弹出小窗，
 /// 悬停放大提示，松开悬停在窗内即进程内直调上传（与上传热键同一条路径）。
@@ -53,8 +55,8 @@ class DropTarget extends Service {
   private getOrCreateWindow(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win
     this.win = new BrowserWindow({
-      width: SMALL,
-      height: SMALL,
+      width: SMALL.width,
+      height: SMALL.height,
       frame: false,
       transparent: true,
       backgroundColor: '#00000000',
@@ -83,16 +85,21 @@ class DropTarget extends Service {
     return this.win
   }
 
-  private setBounds(size: number) {
+  private setBounds(width: number, height: number) {
     const { x, y } = this.anchor
-    this.rect = { x: x - size, y: y - size, w: size, h: size }
+    this.rect = { x: x - width, y: y - height, w: width, h: height }
     // 注意 Rectangle 字段是 width/height，不是 w/h，否则只有位置生效、尺寸不变。
-    this.win?.setBounds({ x: this.rect.x, y: this.rect.y, width: size, height: size })
+    this.win?.setBounds({ x: this.rect.x, y: this.rect.y, width, height })
   }
 
   private isHovered(cx: number, cy: number): boolean {
     const { x, y, w, h } = this.rect
     return w !== 0 && cx >= x && cx < x + w && cy >= y && cy < y + h
+  }
+
+  private hitTarget(cx: number, cy: number): DropZoneTarget | null {
+    if (!this.isHovered(cx, cy)) return null
+    return cx < this.rect.x + this.rect.w / 2 ? 'upload' : 'parse'
   }
 
   /// 一次拖拽承接会话：显示小窗 → 轮询光标 → 放大反馈 → 松开判定 → 回调。
@@ -109,7 +116,7 @@ class DropTarget extends Service {
         y: wa.y + wa.height - MARGIN,
       }
       const win = this.getOrCreateWindow()
-      this.setBounds(SMALL)
+      this.setBounds(SMALL.width, SMALL.height)
       win.show()
 
       const start = Date.now()
@@ -118,7 +125,7 @@ class DropTarget extends Service {
         const pt = screen.getCursorScreenPoint()
         // 光标进入窗口即放大一次，单调放大不缩回，避免边界振荡。
         if (!enlarged && this.isHovered(pt.x, pt.y)) {
-          this.setBounds(LARGE)
+          this.setBounds(LARGE.width, LARGE.height)
           enlarged = true
         }
         const state = this.ctx.bindings.native.getDropInputState()
@@ -132,13 +139,13 @@ class DropTarget extends Service {
       }
 
       const release = screen.getCursorScreenPoint()
-      const confirmed = !this.abort && this.isHovered(release.x, release.y)
+      const target = this.abort ? null : this.hitTarget(release.x, release.y)
 
       win.hide()
       this.rect = { x: 0, y: 0, w: 0, h: 0 }
 
-      if (confirmed) {
-        await this.onConfirm(files)
+      if (target) {
+        await this.onConfirm(files, target)
       }
     } catch (e: any) {
       // 兜底：任何异常都确保窗口隐藏、状态复位。
@@ -150,7 +157,27 @@ class DropTarget extends Service {
     }
   }
 
-  private async onConfirm(files: string[]) {
+  private async onConfirm(files: string[], target: DropZoneTarget) {
+    if (target === 'parse') {
+      const path = files[0]
+      if (!path) return
+      if (files.length > 1) {
+        this.ctx.emit(
+          'write-log',
+          'WARN',
+          `[拖放目标] 解析只处理第一个文件，已忽略其余 ${files.length - 1} 个`
+        )
+      }
+      this.ctx.emit('write-log', 'INFO', `[拖放目标] 解析请求: ${path}`)
+      const win = this.ctx.win.win
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore()
+        win.show()
+        win.focus()
+        win.webContents.send('parse-file', { path })
+      }
+      return
+    }
     this.ctx.emit(
       'write-log',
       'INFO',

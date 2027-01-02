@@ -23,11 +23,11 @@
         user-select: none;
         -webkit-user-select: none;
         cursor: default;
+        box-sizing: border-box;
+        padding: 6%;
       }
       .drop-card {
-        width: 84%;
-        height: 84%;
-        border-radius: 24px;
+        border-radius: 18px;
         background: rgba(81, 159, 31, 0.35);
         border: 2px dashed rgba(81, 159, 31, 0.9);
         box-sizing: border-box;
@@ -35,7 +35,30 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 10px;
+        gap: 6px;
+      }
+      .hint {
+        width: 100%;
+        height: 100%;
+        border-radius: 24px;
+        gap: 0;
+      }
+      .cards {
+        display: none;
+        width: 100%;
+        height: 100%;
+        gap: 4%;
+      }
+      body.enlarged .hint {
+        display: none;
+      }
+      body.enlarged .cards {
+        display: flex;
+      }
+      .cards .drop-card {
+        flex: 1 1 0;
+        min-width: 0;
+        height: 100%;
       }
       .plus {
         font-size: 11vmin;
@@ -43,20 +66,51 @@
         color: #cfe8c0;
         line-height: 1;
       }
+      .cards .plus {
+        font-size: 14vmin;
+      }
       .label {
         font-size: 6vmin;
         color: #fff;
         white-space: nowrap;
         text-align: center;
       }
+      .hint .label {
+        font-size: 4.5vmin;
+      }
+      .cards .label {
+        font-size: 5.5vmin;
+      }
     </style>
   </head>
   <body>
     <div class="drop-zone">
-      <div class="drop-card">
+      <div class="drop-card hint">
         <div class="plus">+</div>
-        <div class="label">文件拖拽到这, 即可上传</div>
+        <div class="label">拖到此处 选择操作</div>
+      </div>
+      <div class="cards">
+        <div class="drop-card upload">
+          <div class="plus">+</div>
+          <div class="label">上传文件</div>
+        </div>
+        <div class="drop-card parse">
+          <div class="plus">+</div>
+          <div class="label">解析文件信息</div>
+        </div>
       </div>
     </div>
+    <script>
+      // 小窗态为单个提示卡，放大态（窗口变高）显示两个框；窗口尺寸由主进程控制。
+      const initialHeight = window.innerHeight || 1
+      const update = () => {
+        document.body.classList.toggle(
+          'enlarged',
+          window.innerHeight > initialHeight * 1.5
+        )
+      }
+      window.addEventListener('resize', update)
+      update()
+    </script>
   </body>
 </html>
