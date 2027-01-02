@@ -3,6 +3,14 @@
     "{3f8b9a12-a64d-48d8-bb5c-8d9f4e9322b2}": {
       "updates": [
         {
+          "version": "3.7.25",
+          "update_link": "https://github.com/initialencounter/Aircraft/releases/download/wxt-v3.7.25/lims-v3.7.25.firefox.xpi"
+        },
+        {
+          "version": "3.7.24",
+          "update_link": "https://github.com/initialencounter/Aircraft/releases/download/wxt-v3.7.24/lims-v3.7.24.firefox.xpi"
+        },
+        {
           "version": "3.7.24",
           "update_link": "https://github.com/initialencounter/Aircraft/releases/download/wxt-v3.7.24/lims-v3.7.24.firefox.xpi"
         },
@@ -33,14 +41,6 @@
         {
           "version": "3.7.18",
           "update_link": "https://github.com/initialencounter/Aircraft/releases/download/wxt-v3.7.18/lims-v3.7.18.firefox.xpi"
-        },
-        {
-          "version": "3.7.17",
-          "update_link": "https://github.com/initialencounter/Aircraft/releases/download/wxt-v3.7.17/lims-v3.7.17.firefox.xpi"
-        },
-        {
-          "version": "3.7.17",
-          "update_link": "https://github.com/initialencounter/Aircraft/releases/download/wxt-v3.7.17/lims-v3.7.17.firefox.xpi"
         }
       ]
     }
